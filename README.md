@@ -5,18 +5,18 @@ My Claude Code mods and skills.
 | Plugin | What it does |
 | --- | --- |
 | [session-mod](mods/session-mod) | Docked pane with live session stats, the branch's pull request and system load |
-| [andboson](plugins/andboson/skills) | Go conventions, a Go code review, branches, commits and pull requests, and a `FLOW.md` workflow: router, triage and implement |
+| [andboson](plugins/andboson/skills) | Go conventions, a Go code review, branches, commits and pull requests, and an issue-to-merge workflow: flow, triage and implement |
 
 ## Skills
 
 | Skill | What it does |
 | --- | --- |
-| `/andboson:flow` | Router for a repo's `FLOW.md`: reads an issue's real state, fixes its board card, suggests the next step and runs it once you confirm. No argument: what waits on you |
+| `/andboson:flow` | Defines the issue-to-merge flow and runs it: reads an issue's real state, fixes its board card, suggests the next step and runs it once you confirm. No argument: what waits on you |
 | `/andboson:go-conventions` | Rules for writing and testing Go, matched to the Go version in `go.mod` |
 | `/andboson:go-review` | Reviews a diff, branch or PR in a forked subagent. Takes a base ref or PR number |
 | `/andboson:implement` | Builds a ready issue test-first from its agent brief and hands it over as a draft PR, keeping the board in step |
 | `/andboson:pr` | Creates branches, commits and pull requests, and writes PR descriptions |
-| `/andboson:triage` | Triages an issue against `FLOW.md`: verifies it, lists the decisions it would make for you, writes the agent brief |
+| `/andboson:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
 
 Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `golangci-lint` for the lint step. The review's mutation probe asks for permission to run commands; if denied, it is skipped.
 

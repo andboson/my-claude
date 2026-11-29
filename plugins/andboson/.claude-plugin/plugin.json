@@ -1,7 +1,7 @@
 {
   "name": "andboson",
   "version": "1.2.0",
-  "description": "Go conventions, a forked Go code review, a skill for branches, commits and pull requests, and a FLOW.md workflow (router, triage, implement)",
+  "description": "Go conventions, a forked Go code review, a skill for branches, commits and pull requests, and an issue-to-merge workflow (flow, triage, implement)",
   "author": { "name": "Andrii Bosonchenko" },
   "license": "MIT",
   "keywords": ["go", "golang", "code-review", "pull-request", "conventions", "workflow"]

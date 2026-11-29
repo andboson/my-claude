@@ -1,6 +1,6 @@
 # Credits
 
-Forked from the [`implement`](https://github.com/mattpocock/skills/tree/main/skills/engineering/implement) skill by Matt Pocock (AI Hero), at commit `f3fc563` (2026-10-07). Changed: model-invocable, driven by the repo's `FLOW.md` and board mapping.
+Forked from the [`implement`](https://github.com/mattpocock/skills/tree/main/skills/engineering/implement) skill by Matt Pocock (AI Hero), at commit `f3fc563` (2026-10-07). Changed: model-invocable, driven by the flow defined in `../flow/SKILL.md`.
 
 Published under the MIT License:
 
