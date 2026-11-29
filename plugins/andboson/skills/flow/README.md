@@ -1,0 +1,102 @@
+# flow
+
+`/andboson:flow` takes a GitHub issue from idea to merged pull request. It works out where the issue really stands, fixes its board card if the card is wrong, and offers you the next steps as choices. It runs the one you pick, then asks again, until you stop.
+
+> **GitHub only, for now.** Issues, pull requests and CI come from GitHub through `gh`, and the board is a GitHub Project (v2). Other trackers and boards aren't supported yet.
+
+The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry no flow files.
+
+## Usage
+
+| Command | What it does |
+| --- | --- |
+| `/andboson:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
+| `/andboson:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
+
+You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
+
+## States
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> new: issue opened
+    new --> shaping: triage
+    shaping --> ready: you approve the brief
+    ready --> building: implement
+    building --> verifying: draft PR opened
+    verifying --> awaiting_merge: review clean, CI green
+    awaiting_merge --> done: you merge
+    done --> [*]
+```
+
+The happy path. Off it: an issue triage can settle at once skips `shaping`, `blocked` waits on someone's answer, `rejected` is won't-do, and most states can step back one. `awaiting_merge` is `awaiting-merge` in the skill, because Mermaid doesn't allow hyphens in state names.
+
+Every state maps to a board column. Where states share a column, a label tells them apart:
+
+| State | Column | Label or PR |
+| --- | --- | --- |
+| `new` | To Refine | — |
+| `shaping` | To Refine | `needs-design` |
+| `blocked` | To Refine | `needs-info` |
+| `ready` | Todo | — |
+| `building` | In Progress | — |
+| `verifying` | To Review | PR is a draft |
+| `awaiting-merge` | To Review | PR is ready |
+| `done` | Done | — |
+| `rejected` | Done | `wontfix`, closed as not planned |
+
+The state comes from evidence: the issue, its labels, its PRs, CI and review. The card's column is only a claim. When they disagree, the flow moves the card and tells you from where to where.
+
+## Stages
+
+| Stage | Runs | Leaves behind |
+| --- | --- | --- |
+| Triage | `andboson:triage` | category, lane, and an agent brief or triage notes |
+| Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
+| Build | `andboson:implement` | tests for each acceptance criterion, commits, a draft PR |
+| Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green, PR marked ready |
+| Ship | you merge | — |
+
+The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
+
+After a draft PR opens, a background **CI watcher** agent waits for the checks. It fixes failures, up to 3 attempts, and reports when CI is green or what still fails. It never edits `.github/`, weakens tests, force-pushes, marks the PR ready or merges.
+
+## Gates
+
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow never merges.
+
+Installing the plugin authorizes the routine steps, which run without asking:
+- moving cards;
+- pushing the issue's branch;
+- opening a draft PR with `Closes #N`;
+- the CI watcher's fixes;
+- marking the PR ready once review is clean and CI is green.
+
+Branch, commit and PR work goes through `andboson:pr`. Merging, pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
+
+WIP limits: at most 3 PRs waiting for your merge, and at most 2 issues in `shaping`.
+
+## Priority
+
+Priority is the order of cards within each column, as you drag them on the board. "Next" always means the top card of the column.
+
+## Board scripts
+
+[`scripts/`](scripts) keeps GitHub calls few and small:
+
+| Script | Does |
+| --- | --- |
+| `board.sh` | Whole board in one GraphQL call, in card order: state, column, labels, PRs with CI and review |
+| `issue.sh N [SINCE]` | Issue body and comments, cached until the issue's `updatedAt` changes |
+| `move.sh N "Column"` | Moves a card in one call |
+
+The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.
+
+## Setup
+
+1. Have `gh` signed in with the `project` scope: `gh auth refresh -s project`.
+2. Put the repo's issues on a GitHub Project (v2) with a single-select `Status` field: To Refine, Todo, In Progress, To Review, Done. If your columns are named differently, the flow asks once how they map.
+3. Create the labels `needs-design`, `needs-info` and `wontfix` in the repo.
+4. In the project's Workflows settings: *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
+5. Install Matt Pocock's skills plugin: triage and implement call its `tdd`, `grilling` and `domain-modeling` skills.

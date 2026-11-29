@@ -12,7 +12,7 @@ My Claude Code mods and skills.
 | Skill | What it does |
 | --- | --- |
 | `/andboson:clean-comments` | Cleans up comments in existing Go code, saving decisions to ADRs and drafting issues. Reports before editing |
-| `/andboson:flow` | Defines the issue-to-merge flow and runs it: reads an issue's real state, fixes its board card, suggests the next step and runs it once you confirm. No argument: what waits on you |
+| [`/andboson:flow`](plugins/andboson/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
 | `/andboson:go-conventions` | Rules for writing and testing Go, matched to the Go version in `go.mod` |
 | `/andboson:go-review` | Reviews a diff, branch or PR in a forked subagent. Takes a base ref or PR number |
 | `/andboson:implement` | Builds a ready issue test-first from its agent brief and hands it over as a draft PR, keeping the board in step |
