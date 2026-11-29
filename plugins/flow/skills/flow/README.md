@@ -1,6 +1,6 @@
 # flow
 
-`/andboson:flow` takes a GitHub issue from idea to merged pull request. It works out where the issue really stands, fixes its board card if the card is wrong, and offers you the next steps as choices. It runs the one you pick, then asks again, until you stop.
+`/flow:flow`, from the `flow` plugin, takes a GitHub issue from idea to merged pull request. It works out where the issue really stands, fixes its board card if the card is wrong, and offers you the next steps as choices. It runs the one you pick, then asks again, until you stop.
 
 > **GitHub only, for now.** Issues, pull requests and CI come from GitHub through `gh`, and the board is a GitHub Project (v2). Other trackers and boards aren't supported yet.
 
@@ -10,8 +10,8 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 
 | Command | What it does |
 | --- | --- |
-| `/andboson:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
-| `/andboson:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
+| `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
+| `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
@@ -52,9 +52,9 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 
 | Stage | Runs | Leaves behind |
 | --- | --- | --- |
-| Triage | `andboson:triage` | category, lane, and an agent brief or triage notes |
+| Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
-| Build | `andboson:implement` | tests for each acceptance criterion, commits, a draft PR |
+| Build | `flow:implement` | tests for each acceptance criterion, commits, a draft PR |
 | Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green, PR marked ready |
 | Ship | you merge | — |
 
@@ -99,4 +99,6 @@ The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never 
 2. Put the repo's issues on a GitHub Project (v2) with a single-select `Status` field: To Refine, Todo, In Progress, To Review, Done. If your columns are named differently, the flow asks once how they map.
 3. Create the labels `needs-design`, `needs-info` and `wontfix` in the repo.
 4. In the project's Workflows settings: *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
-5. Install Matt Pocock's skills plugin: triage and implement call its `tdd`, `grilling` and `domain-modeling` skills.
+5. Add Matt Pocock's marketplace, `claude plugin marketplace add mattpocock/skills`, then install the plugin: `claude plugin install flow --marketplace andboson/my-claude`. It brings its dependencies with it:
+   - `andboson`, for `pr` and `go-review`;
+   - Matt Pocock's `mattpocock-skills`, for `tdd`, `grilling` and `domain-modeling`.

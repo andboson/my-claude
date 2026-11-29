@@ -5,19 +5,20 @@ My Claude Code mods and skills.
 | Plugin | What it does |
 | --- | --- |
 | [session-mod](mods/session-mod) | Docked pane with live session stats, the branch's pull request and system load |
-| [andboson](plugins/andboson/skills) | Go conventions, a Go code review, comment cleanup, branches, commits and pull requests, and an issue-to-merge workflow: flow, triage and implement |
+| [andboson](plugins/andboson/skills) | Go conventions, a Go code review, comment cleanup, and branches, commits and pull requests |
+| [flow](plugins/flow/skills/flow/README.md) | An issue-to-merge workflow on GitHub: flow, triage and implement |
 
 ## Skills
 
 | Skill | What it does |
 | --- | --- |
 | `/andboson:clean-comments` | Cleans up comments in existing Go code, saving decisions to ADRs and drafting issues. Reports before editing |
-| [`/andboson:flow`](plugins/andboson/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
 | `/andboson:go-conventions` | Rules for writing and testing Go, matched to the Go version in `go.mod` |
 | `/andboson:go-review` | Reviews a diff, branch or PR in a forked subagent. Takes a base ref or PR number |
-| `/andboson:implement` | Builds a ready issue test-first from its agent brief and hands it over as a draft PR, keeping the board in step |
 | `/andboson:pr` | Creates branches, commits and pull requests, and writes PR descriptions |
-| `/andboson:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
+| [`/flow:flow`](plugins/flow/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
+| `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a draft PR, keeping the board in step |
+| `/flow:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
 
 Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `golangci-lint` for the lint step. The review's mutation probe asks for permission to run commands; if denied, it is skipped.
 
@@ -25,7 +26,19 @@ Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `
 claude plugin install andboson --marketplace andboson/my-claude
 ```
 
-`pr` includes adapted work: see its [credits](plugins/andboson/skills/pr/CREDITS.md). `clean-comments` was created from a post by Matt Pocock: see its [credits](plugins/andboson/skills/clean-comments/CREDITS.md). `triage` and `implement` are forks of Matt Pocock's skills: see [triage credits](plugins/andboson/skills/triage/CREDITS.md) and [implement credits](plugins/andboson/skills/implement/CREDITS.md).
+For `flow`, add Matt Pocock's marketplace first, then install it:
+
+```bash
+claude plugin marketplace add mattpocock/skills
+```
+
+```bash
+claude plugin install flow --marketplace andboson/my-claude
+```
+
+`flow` depends on `andboson` and on Matt's `mattpocock-skills`, and installing it installs both. Without Matt's marketplace, `flow` installs but doesn't load until you add the marketplace, which then installs his plugin. It needs `gh` with the `project` scope; see its [setup](plugins/flow/skills/flow/README.md#setup).
+
+`pr` includes adapted work: see its [credits](plugins/andboson/skills/pr/CREDITS.md). `clean-comments` was created from a post by Matt Pocock: see its [credits](plugins/andboson/skills/clean-comments/CREDITS.md). `triage` and `implement` are forks of Matt Pocock's skills: see [triage credits](plugins/flow/skills/triage/CREDITS.md) and [implement credits](plugins/flow/skills/implement/CREDITS.md).
 
 The sections below, up to **Develop**, are about the mod.
 

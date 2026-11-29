@@ -1,9 +1,15 @@
 {
   "name": "my-claude",
   "description": "My Claude Code mods and skills",
-  "owner": { "name": "Andrii Bosonchenko" },
+  "owner": {
+    "name": "Andrii Bosonchenko"
+  },
+  "allowCrossMarketplaceDependenciesOn": [
+    "mattpocock"
+  ],
   "plugins": [
     { "name": "session-mod", "source": "./mods/session-mod" },
-    { "name": "andboson", "source": "./plugins/andboson" }
+    { "name": "andboson", "source": "./plugins/andboson" },
+    { "name": "flow", "source": "./plugins/flow" }
   ]
 }

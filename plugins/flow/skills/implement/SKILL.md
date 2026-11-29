@@ -10,7 +10,7 @@ metadata:
 
 # Implement
 
-The **agent brief** comment on the issue is the contract; the issue body is context. No brief: say the issue isn't ready, name `/andboson:triage #N`, and stop. [The flow](../flow/SKILL.md#the-flow) defines the board and which steps run without asking. Move cards with `../flow/scripts/move.sh N "<column>"`, relative to this skill's directory.
+The **agent brief** comment on the issue is the contract; the issue body is context. No brief: say the issue isn't ready, name `/flow:triage #N`, and stop. [The flow](../flow/SKILL.md#the-flow) defines the board and which steps run without asking. Move cards with `../flow/scripts/move.sh N "<column>"`, relative to this skill's directory.
 
 1. **Start.** Fetch the issue and state its title. Move the card to the building column. Through `andboson:pr` (Skill tool), work on a branch from the up-to-date default branch, named for the issue (`fix/23-short-slug`, `feat/...`), with no upstream set until the first push.
 2. **Build.** Call the Skill tool with `mattpocock-skills:tdd`, one acceptance criterion at a time, at the seams the brief names. Typecheck and run single test files as you go; the full suite and the repo's lint once at the end. Write the CHANGELOG or ADR the brief asks for.
