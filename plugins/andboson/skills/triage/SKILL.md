@@ -10,7 +10,7 @@ metadata:
 
 # Triage
 
-Moves issues out of the `new` state. [The flow](../flow/SKILL.md#the-flow) defines the states, lanes, definition of ready, authorization and board (columns, labels, how to move a card).
+Moves issues out of the `new` state. [The flow](../flow/SKILL.md#the-flow) defines the states, lanes, definition of ready, authorization and board (columns, labels). Move cards with `../flow/scripts/move.sh N "<column>"` and read the board with `../flow/scripts/board.sh`, paths relative to this skill's directory.
 
 Every comment posted during triage starts with:
 
@@ -20,7 +20,7 @@ Every comment posted during triage starts with:
 
 ## Show what needs triage
 
-List untriaged issues (state `new`), then blocked ones with a reply since the last triage notes. Oldest first, one line each. Let the maintainer pick.
+List untriaged issues (state `new`), then blocked ones with a reply since the last triage notes. In board order (the human's priority; `../flow/scripts/board.sh` prints it), one line each. Let the maintainer pick.
 
 ## Triage one issue
 
@@ -28,16 +28,27 @@ List untriaged issues (state `new`), then blocked ones with a reply since the la
    - **redundancy**: is the behavior already built? Search by domain concept, not the issue's wording;
    - **prior rejection**: does anything in `.out-of-scope/` match?
 2. **Verify.** Fetch first; local branches go stale. Reproduce a bug from its steps against `origin/<default branch>`, or confirm an enhancement's "current behavior" in the code. Report: confirmed (with the code path), failed, or not enough detail.
-3. **Recommend.** Category, lane (small or spec) and target state, with reasons. Then the **silent decisions**: calls the brief would make that the issue doesn't settle, that change what a user or client sees, and that a maintainer could decide the other way. Each with its alternative, most consequential first, five at most. Choices only the code sees (ordering, internal placement) belong to the implementer: leave them out. Wait for direction.
-   - none, or the maintainer accepts them → the brief can be written;
-   - a real fork → state `shaping`: add the `needs-design` label; call the Skill tool for `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`, and settle it a round of questions at a time.
+3. **Recommend.** Category, lane (small or spec) and target state, with reasons. Then the **silent decisions**: calls the brief would make that the issue doesn't settle, that change what a user or client sees, and that a maintainer could decide the other way. Each with its alternative, most consequential first, four at most. Choices only the code sees (ordering, internal placement) belong to the implementer: leave them out. Then ask with the question tool, in one call, "Where should #N go?". Offer the plausible options, at least two, recommendation first and marked "(Recommended)". Each option's description says what happens next, in this issue's terms:
+   - **Ready**: brief as drafted, AC final; next is implement.
+   - **Shape**: what's still open and how it gets settled, per [shaping](../flow/SKILL.md#shaping): "no grilling: 2 decisions with defaults, answered here" or "grilling + domain-modeling: <the fork>".
+   - **Blocked**: who it waits on and for what; triage notes and `needs-info`.
+   - **Reject**: why; `wontfix`, closed as not planned.
+
+   When there are silent decisions, ask each as its own single-select question in the same call (not a multi-select: its boxes can't be pre-ticked). Two options: "<suggested answer> (Recommended)" first, with its reason, then the alternative with its trade-off. The tool takes four questions per call, so a fourth decision goes in a follow-up call. Wait for the answers.
+   - none, or the maintainer picks every suggested answer → write the brief and show it, then ask "Post this brief?": Post (Recommended) · Edit it · Stop;
+   - Shape, or an alternative picked → state `shaping`: add the `needs-design` label, then [shape it](../flow/SKILL.md#shaping). Every question you ask there has a suggested answer: the first option, labelled "<answer> (Recommended)", with its reason in the description, so accepting it is one keypress. Never ask a shaping question without one. An alternative they picked is settled; shape what it opens up.
 4. **Apply** the maintainer's decision:
-   - **ready**: post the agent brief ([AGENT-BRIEF.md](AGENT-BRIEF.md)), then move the card to the ready column and remove `needs-design` and `needs-info`. The brief is the contract. Its acceptance criteria cover this issue only: another issue's work goes in that issue, ordering in blocking links, release timing in a milestone. A breaking change carries a CHANGELOG criterion; a design choice someone could argue gets an ADR.
+   - **ready**: post the agent brief ([AGENT-BRIEF.md](AGENT-BRIEF.md)), then move the card to the ready column and remove whichever of `needs-design` and `needs-info` it carries (check the labels first; removing an absent label errors). The brief is the contract. Its acceptance criteria cover this issue only: another issue's work goes in that issue, ordering in blocking links, release timing in a milestone. A breaking change carries a CHANGELOG criterion; a design choice someone could argue gets an ADR.
    - **ready, human-only**: the same brief plus why it can't be delegated; assign the maintainer.
    - **blocked**: post triage notes (template below), add the `needs-info` label.
    - **rejected**: add the `wontfix` label and close as not planned. Already built → first comment where it lives. Rejected enhancement → first record it in `.out-of-scope/` ([OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)) and link it.
 
 Done when the issue carries one category, sits in the column the flow's states table gives for its new state, and has the comment that state needs.
+
+**Then offer the next step** with the question tool, unless `/flow` called this skill (it routes and asks itself). Never end with a line for the maintainer to type:
+- `ready` → "Implement #N now" (`andboson:implement`) (Recommended) · "Triage the next issue" · "Stop";
+- `shaping` → "Shape #N now" (Recommended) · "Triage the next issue" · "Stop";
+- `blocked` or `rejected` → "Triage the next issue" (Recommended) · "Stop".
 
 A maintainer who names the state ("move #42 to ready") overrides the steps: confirm the change, then apply it; offer to write the brief if moving to ready without one.
 
