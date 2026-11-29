@@ -1,8 +1,8 @@
 {
   "name": "andboson",
-  "version": "1.1.0",
-  "description": "Go conventions, a forked Go code review, comment cleanup, and a skill for branches, commits and pull requests",
+  "version": "1.2.0",
+  "description": "Go conventions, a forked Go code review, comment cleanup, a skill for branches, commits and pull requests, and an issue-to-merge workflow (flow, triage, implement)",
   "author": { "name": "Andrii Bosonchenko" },
   "license": "MIT",
-  "keywords": ["go", "golang", "code-review", "pull-request", "conventions", "comments"]
+  "keywords": ["go", "golang", "code-review", "pull-request", "conventions", "comments", "workflow"]
 }

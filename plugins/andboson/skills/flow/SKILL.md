@@ -1,0 +1,189 @@
+---
+name: flow
+description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its board card, checks the stage's exit criterion, then offers the next transitions as choices and runs the one you pick, looping until you stop. With no issue, shows what waits on you.
+disable-model-invocation: true
+---
+
+# Flow
+
+You are a **router**: you read state, keep the board honest, offer the human the transitions open from that state, and run the one they pick. Then route again, until they stop or the next step is one only they can start.
+
+This file is the flow's single source of truth: [The flow](#the-flow) below defines states, stages, gates and rules for every repo. Repos carry no flow files.
+
+## `/flow #N`
+
+1. **Evidence.** Fetch, then collect by command, not memory:
+   - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review;
+   - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read so unchanged text isn't read again.
+2. **State.** Derive the state from the evidence alone, using the [states table](#states). The card column is a claim to check, not evidence.
+3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
+4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
+   - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
+   - leaving `verifying`: CI green, review findings resolved, PR body quotes the AC;
+   - other states: the "Leaves via" cell.
+5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
+6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses.
+
+Done when the card matches the evidence and the human has either run the next action or chosen to stop.
+
+## `/flow` with no issue
+
+Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into within a column, which is the order `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
+
+1. **Your gates**: PRs ready for review, briefs awaiting approval.
+2. **WIP**: count per capped state; flag any over.
+3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
+4. **Agent queue**: the top three `ready` cards.
+
+End by asking as in step 7, with the recommended action first and the next two candidates as the other options. Priority: drift and WIP over cap, your gates, the queue's top card, then (queue empty) triage of the top `new` card.
+
+## Choices
+
+At most four per question, including "Stop" (the tool adds "Other"). Recommended first; drop a choice whose precondition fails.
+
+| State | Choices |
+|---|---|
+| `new` | Triage it (`andboson:triage`) · Reject (`andboson:triage`, rejected) · Stop |
+| `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](#shaping) the open questions) · Block on a question → `blocked` · Stop |
+| `shaping`, no brief | [Shape it](#shaping), then write the brief · Block on a question · Stop |
+| `blocked` | Answer arrived → `shaping` and re-triage · Post a reminder to the person · Stop |
+| `ready` | Implement (`andboson:implement`) · Back to `shaping` · Stop |
+| `building` | Resume (`andboson:implement`) · Stop |
+| `verifying` | Fix the failing exit item (review, CI, PR body), then mark ready · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. |
+| `awaiting-merge` | Next issue: the top `ready` card (`andboson:implement`) or, queue empty, the top `new` one (`andboson:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. |
+| `done`, `rejected` | Reopen → `new` · Stop |
+
+A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
+
+## Shaping
+
+**Shape** means: settle what the issue leaves open before anyone builds it. The issue sits in `shaping` (To Refine + `needs-design`) until the brief is written and the human approves it. How depends on what's open:
+
+- **Only silent decisions, each with a clear default** → no grilling. Ask them in one round (format below), fold the answers into the brief, then ask for approval. When offering this, say why: "no grilling: 3 decisions, each with a default".
+- **A real fork**: answers depend on each other, or a term or design choice needs settling → a grilling session. Call the Skill tool with `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling`. That pair is all `/grill-with-docs` runs, so calling it directly keeps the loop going; `domain-modeling` writes `GLOSSARY.md` terms and ADRs as decisions land. When offering this, name the fork.
+
+Every shaping question goes through the question tool, overriding grilling's text format: up to four questions per call (a bigger frontier takes several calls), two to four options each. Every question has a suggested answer: the first option, labelled "<answer> (Recommended)", with its reason in the option's description, so accepting it is one keypress; the alternatives follow, each with its trade-off. No question goes out without one; when you truly can't pick, say why in the question.
+
+Done when no question is open. Then write or revise the brief and offer the brief gate.
+
+## CI watcher
+
+A background agent that sees a PR's CI through to green. Start it right after a PR is opened or after a push you want watched: call the Agent tool (`general-purpose`, in the background) with the PR number, the branch, the working directory and this brief:
+
+> Watch PR #M's CI on branch `<branch>` and get it green. Loop:
+> 1. `gh pr checks M --watch` (blocks until every check finishes). All passed → stop and report success: the checks and their results.
+> 2. A check failed → read why: `gh run view <run-id> --log-failed`. Fix the root cause on the branch, run the failing check locally if you can, then commit and push to `<branch>` through the `andboson:pr` skill (Skill tool; plain `git` only if it's refused). Then go back to step 1.
+> Stop after 3 fix attempts and report what still fails, what you tried, and your best guess at the cause. Also stop and report when a failure isn't the code's fault (flaky infrastructure, missing secrets, runner outage) or when fixing it needs a decision.
+> Never: edit `.github/` or CI config, skip, delete or weaken a test or lint rule, force-push, push to another branch, mark the PR ready, merge.
+
+Only one watcher per PR. While it runs, don't push to that branch yourself. When it reports, relay the result to the user in one or two lines: green (and the next step, usually marking the PR ready), or what's still failing after its attempts.
+
+## Running a step
+
+- **Skill**: invoke it with the Skill tool and the issue as argument. When it finishes, the loop goes on: don't end the turn or tell the human what to type; go straight back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop routing; the loop resumes at their next `/flow`.
+- **Routine command** (see [authorization](#authorization)): run it.
+- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove `needs-design` if it's there. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs; never merge.
+- **Blocked**: show the question for the person it waits on, and stop.
+
+One transition per answer. Each run ends by reporting what changed (card, PR, commit).
+
+## Output
+
+```
+#23 · verifying · card To Review (ok)
+Exit: CI green ✓ · review clean ✓ · AC quoted in PR body ✗
+Silent decisions: none
+Next: add the AC to PR #37's body, then mark it ready
+```
+
+Then the question: `Fix PR body and mark ready (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
+
+Keep to that shape; detail only where a check failed. Outside a confirmed run, change nothing but card positions.
+
+# The flow
+
+Rule zero: **a stage reads the previous stage's artifact, never the chat.** Every stage can start in a fresh session from the repo and the tracker. One issue per unit of work; its state is the single source of truth.
+
+## States
+
+| State | True when | Leaves via | Column |
+|---|---|---|---|
+| `new` | issue exists, untriaged | triage picks lane, or rejects | To Refine |
+| `shaping` | open questions remain | AC written and approved | To Refine + `needs-design` |
+| `blocked` | waiting on a person's answer | answer arrives → `shaping` | To Refine + `needs-info` |
+| `ready` | agent brief approved | an agent picks it up | Todo |
+| `building` | branch, no PR yet | draft PR opened | In Progress |
+| `verifying` | draft PR; agent reviewing and fixing | review clean, CI green, PR marked ready | To Review (PR draft) |
+| `awaiting-merge` | PR ready for review | **human** merges | To Review (PR ready) |
+| `done` | merged | — | Done |
+| `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
+
+## Definition of ready
+
+All four, or the issue stays in `shaping`:
+- an **agent brief** comment: current and desired behavior, acceptance criteria (AC), out of scope;
+- the repo's glossary terms used;
+- a CHANGELOG entry planned for a breaking change, an ADR for a design choice someone could argue;
+- lane chosen.
+
+The brief is the contract; the issue body is context. AC cover **this issue only**: another issue's work goes in that issue, ordering in blocking links, release timing in a milestone.
+
+## Lanes
+
+- **Small**: one issue, one PR. The default; promote when the PR passes ~400 changed lines.
+- **Spec**: a feature needing several PRs. The spec is the parent issue; tickets are sub-issues with blocking edges, each moving through the states on its own. The parent is `done` with its last child.
+
+## Stages
+
+| Stage | Skill | Leaves behind | Exit state |
+|---|---|---|---|
+| Triage | `andboson:triage` | lane, category, brief or notes | `shaping` / `ready` / `blocked` / `rejected` |
+| Shape | [shaping](#shaping): questions with suggested answers, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary/ADR updates, brief | `ready` after the human approves |
+| Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
+| Build | `andboson:implement` · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
+| Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, PR ready | `awaiting-merge` |
+| Ship | the human merges | — | `done` |
+| Learn | `/retro` (user-invoked), weekly | lint rules, tests, CLAUDE.md lines from repeated findings | — |
+
+## Gates
+
+Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
+
+## WIP limits
+
+Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new PRs). `shaping` ≤ 2.
+
+## Rules
+
+- **AC are the thread**: triage writes them, build tests them, review checks them, the PR body quotes them.
+- **Done means pushed.** Work staged in a worktree isn't done; build ends with a draft PR.
+- **Git and PR work goes through `andboson:pr`.** Creating a branch, committing, opening a PR, writing or editing its body, marking it ready: call the Skill tool with `andboson:pr` first. Plain `git` and `gh` only when the tool refuses it, and say so.
+- **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
+- **The stage that finishes moves the card.**
+
+## Authorization
+
+Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; open a **draft** PR with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark the PR ready once review is clean and CI is green.
+
+Ask first: merging, pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
+
+## Board
+
+A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Read and move it with the scripts next to this file, run from the repo; they need `gh` with the `project` scope.
+
+- **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title. Exit 2 means it found several projects: ask the human which, and write its id where the message says.
+- **`scripts/issue.sh N [SINCE]`**: the issue's body and comments. Pass the `updatedAt` you last read as `SINCE` and it prints only "unchanged" when nothing changed.
+- **`scripts/move.sh N "<column>"`**: moves the card. An unknown column prints the real ones.
+- **Different column names**: ask the human once how they map to the states, and use that for the session.
+
+### Cache
+
+The scripts keep `andboson-flow/` in the clone's git dir: never committed, shared by its worktrees. It holds the project id, the `Status` field's option ids, the last board and each issue's text keyed by its `updatedAt`.
+
+- The board is always live: `board.sh` costs one call, so run it every time; never route from the cached `board.tsv`.
+- Issue text is cached exactly: `issue.sh` refetches when the issue's `updatedAt` moved (any edit, comment or label bumps it), so the cache is never stale.
+- CI and review come live from `board.sh` each run. Never cache them: a finishing CI run doesn't change any `updatedAt`.
+- A column `move.sh` can't find makes it refetch the column ids. Any other id error (project deleted or swapped): delete the folder and run `board.sh` again.
+
+One-time setup, in the project's Workflows settings (UI only): *Item added* → To Refine; *Auto-add* for the repo's issues; *Pull request linked to issue* → To Review; *Item closed* → Done. Labels `needs-design`, `needs-info` and `wontfix` exist in the repo.
