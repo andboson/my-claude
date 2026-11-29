@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Triages tracker issues for the andboson flow - verifies the claim in the code, recommends category, lane and state, lists the decisions it would make for the maintainer, and writes the agent brief. Use when asked to triage an issue, or to show what needs triage.
+description: Triages tracker issues for the flow - verifies the claim in the code, recommends category, lane and state, lists the decisions it would make for the maintainer, and writes the agent brief. Use when asked to triage an issue, or to show what needs triage.
 metadata:
   credits:
     - source: the triage skill (mattpocock/skills)
@@ -46,7 +46,7 @@ List untriaged issues (state `new`), then blocked ones with a reply since the la
 Done when the issue carries one category, sits in the column the flow's states table gives for its new state, and has the comment that state needs.
 
 **Then offer the next step** with the question tool, unless `/flow` called this skill (it routes and asks itself). Never end with a line for the maintainer to type:
-- `ready` → "Implement #N now" (`andboson:implement`) (Recommended) · "Triage the next issue" · "Stop";
+- `ready` → "Implement #N now" (`flow:implement`) (Recommended) · "Triage the next issue" · "Stop";
 - `shaping` → "Shape #N now" (Recommended) · "Triage the next issue" · "Stop";
 - `blocked` or `rejected` → "Triage the next issue" (Recommended) · "Stop".
 

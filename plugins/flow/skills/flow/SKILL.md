@@ -44,14 +44,14 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 
 | State | Choices |
 |---|---|
-| `new` | Triage it (`andboson:triage`) · Reject (`andboson:triage`, rejected) · Stop |
+| `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop |
 | `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](#shaping) the open questions) · Block on a question → `blocked` · Stop |
 | `shaping`, no brief | [Shape it](#shaping), then write the brief · Block on a question · Stop |
 | `blocked` | Answer arrived → `shaping` and re-triage · Post a reminder to the person · Stop |
-| `ready` | Implement (`andboson:implement`) · Back to `shaping` · Stop |
-| `building` | Resume (`andboson:implement`) · Stop |
+| `ready` | Implement (`flow:implement`) · Back to `shaping` · Stop |
+| `building` | Resume (`flow:implement`) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body), then mark ready · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. |
-| `awaiting-merge` | Next issue: the top `ready` card (`andboson:implement`) or, queue empty, the top `new` one (`andboson:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. |
+| `awaiting-merge` | Next issue: the top `ready` card (`flow:implement`) or, queue empty, the top `new` one (`flow:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
 A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
@@ -138,10 +138,10 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 
 | Stage | Skill | Leaves behind | Exit state |
 |---|---|---|---|
-| Triage | `andboson:triage` | lane, category, brief or notes | `shaping` / `ready` / `blocked` / `rejected` |
+| Triage | `flow:triage` | lane, category, brief or notes | `shaping` / `ready` / `blocked` / `rejected` |
 | Shape | [shaping](#shaping): questions with suggested answers, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary/ADR updates, brief | `ready` after the human approves |
 | Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
-| Build | `andboson:implement` · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
+| Build | `flow:implement` · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
 | Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, PR ready | `awaiting-merge` |
 | Ship | the human merges | — | `done` |
 | Learn | `/retro` (user-invoked), weekly | lint rules, tests, CLAUDE.md lines from repeated findings | — |

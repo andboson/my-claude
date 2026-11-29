@@ -1,0 +1,9 @@
+{
+  "name": "flow",
+  "version": "1.0.0",
+  "description": "An issue-to-merge workflow on GitHub: flow routes an issue through triage, shaping, build and review, with triage and implement as its stages",
+  "author": { "name": "Andrii Bosonchenko" },
+  "license": "MIT",
+  "keywords": ["workflow", "github", "issues", "pull-request", "kanban"],
+  "dependencies": ["andboson", "mattpocock-skills@mattpocock"]
+}
