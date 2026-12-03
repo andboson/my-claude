@@ -26,17 +26,20 @@ Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `
 claude plugin install andboson --marketplace andboson/my-claude
 ```
 
-For `flow`, add Matt Pocock's marketplace first, then install it:
+`flow` also needs Matt Pocock's `mattpocock-skills`, from any marketplace that carries it. For example, from his own:
 
 ```bash
 claude plugin marketplace add mattpocock/skills
+claude plugin install mattpocock-skills@mattpocock
 ```
+
+Then install `flow`:
 
 ```bash
 claude plugin install flow --marketplace andboson/my-claude
 ```
 
-`flow` depends on `andboson` and on Matt's `mattpocock-skills`, and installing it installs both. Without Matt's marketplace, `flow` installs but doesn't load until you add the marketplace, which then installs his plugin. It needs `gh` with the `project` scope; see its [setup](plugins/flow/skills/flow/README.md#setup).
+`flow` depends on `andboson`, and installing it installs that too. Matt's plugin is not a declared dependency, because a dependency would tie it to one marketplace; without it, the steps that call his skills fail. `flow` needs `gh` with the `project` scope; see its [setup](plugins/flow/skills/flow/README.md#setup).
 
 `pr` includes adapted work: see its [credits](plugins/andboson/skills/pr/CREDITS.md). `clean-comments` was created from a post by Matt Pocock: see its [credits](plugins/andboson/skills/clean-comments/CREDITS.md). `triage` and `implement` are forks of Matt Pocock's skills: see [triage credits](plugins/flow/skills/triage/CREDITS.md) and [implement credits](plugins/flow/skills/implement/CREDITS.md).
 

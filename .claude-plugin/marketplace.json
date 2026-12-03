@@ -4,9 +4,6 @@
   "owner": {
     "name": "Andrii Bosonchenko"
   },
-  "allowCrossMarketplaceDependenciesOn": [
-    "mattpocock"
-  ],
   "plugins": [
     { "name": "session-mod", "source": "./mods/session-mod" },
     { "name": "andboson", "source": "./plugins/andboson" },

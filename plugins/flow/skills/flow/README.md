@@ -99,6 +99,5 @@ The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never 
 2. Put the repo's issues on a GitHub Project (v2) with a single-select `Status` field: To Refine, Todo, In Progress, To Review, Done. If your columns are named differently, the flow asks once how they map.
 3. Create the labels `needs-design`, `needs-info` and `wontfix` in the repo.
 4. In the project's Workflows settings: *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
-5. Add Matt Pocock's marketplace, `claude plugin marketplace add mattpocock/skills`, then install the plugin: `claude plugin install flow --marketplace andboson/my-claude`. It brings its dependencies with it:
-   - `andboson`, for `pr` and `go-review`;
-   - Matt Pocock's `mattpocock-skills`, for `tdd`, `grilling` and `domain-modeling`.
+5. Install Matt Pocock's `mattpocock-skills`, for `tdd`, `grilling` and `domain-modeling`, from any marketplace that carries it. For example: `claude plugin marketplace add mattpocock/skills`, then `claude plugin install mattpocock-skills@mattpocock`.
+6. Install the plugin: `claude plugin install flow --marketplace andboson/my-claude`. It brings `andboson` with it, for `pr` and `go-review`.
