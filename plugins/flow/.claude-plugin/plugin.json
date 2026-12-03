@@ -5,5 +5,5 @@
   "author": { "name": "Andrii Bosonchenko" },
   "license": "MIT",
   "keywords": ["workflow", "github", "issues", "pull-request", "kanban"],
-  "dependencies": ["andboson", "mattpocock-skills@mattpocock"]
+  "dependencies": ["andboson"]
 }
