@@ -30,14 +30,21 @@ field() {
 missing_labels() { comm -23 <(printf '%s\n' "${labels[@]}" | sort) <(gh label list --limit 500 --json name | jq -r '.[].name' | sort); }
 cache() { echo "$1" >"$dir/project"; rm -f "$dir/status" "$dir/board.tsv"; }
 
-# Status = the five columns in board order, keeping existing options' ids, then any extra columns
+# Status = the five columns in board order, keeping existing options' ids, then any extra columns;
+# a Project without a Status field gets one
 set_options() {
   local f; f=$(field "$1")
-  jq -n --argjson f "$f" --args '$f.data.node.field as $fd | ($fd.options | map({(.name): .}) | add // {}) as $have
-    | { query: "mutation($f: ID!, $o: [ProjectV2SingleSelectFieldOptionInput!]!) { updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $o}) { clientMutationId } }",
-        variables: { f: $fd.id, o: (
-          [$ARGS.positional[] | $have[.] // {name: ., color: "GRAY", description: ""}]
-          + [$fd.options[] | select(.name | IN($ARGS.positional[]) | not)]) } }' "${columns[@]}" |
+  jq -n --arg p "$1" --argjson f "$f" --args '$f.data.node.field as $fd | ($fd.options // []) as $old
+    | ($old | map({(.name): .}) | add // {}) as $have
+    | ([$ARGS.positional[] | $have[.] // {name: ., color: "GRAY", description: ""}]
+       + [$old[] | select(.name | IN($ARGS.positional[]) | not)]) as $o
+    | if $fd.id then
+        { query: "mutation($f: ID!, $o: [ProjectV2SingleSelectFieldOptionInput!]!) { updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $o}) { clientMutationId } }",
+          variables: { f: $fd.id, o: $o } }
+      else
+        { query: "mutation($p: ID!, $o: [ProjectV2SingleSelectFieldOptionInput!]!) { createProjectV2Field(input: {projectId: $p, dataType: SINGLE_SELECT, name: \"Status\", singleSelectOptions: $o}) { clientMutationId } }",
+          variables: { p: $p, o: $o } }
+      end' "${columns[@]}" |
     gh api graphql --input - >/dev/null
 }
 
@@ -90,7 +97,8 @@ check() {
   doc glossary GLOSSARY.md GLOSSARY-MAP.md
 
   # the active account's token, as gh sends it; not `gh auth status`, which lists every account
-  if gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | grep -qw project; then echo "pass scope: gh has the project scope"
+  # exact `project`: `read:project` can't write the board
+  if gh api -i user 2>/dev/null | grep -i '^x-oauth-scopes:' | cut -d: -f2- | tr ',' '\n' | tr -d ' \r' | grep -qx project; then echo "pass scope: gh has the project scope"
   else echo "fail scope: gh lacks the project scope; run: gh auth refresh -s project"; fi
 
   local ids n
@@ -117,7 +125,7 @@ link() { # link NUMBER: link the owner's Project and cache its id
   local id
   id=$(gh project list --owner "$owner" --limit 500 --format json | jq -r --argjson n "$1" '.projects[] | select(.number == $n) | .id')
   [[ -n $id ]] || { echo "No Project $1 owned by $owner" >&2; exit 1; }
-  gh project link "$1" --owner "$owner" --repo "$repo" >/dev/null
+  linked | cut -f1 | grep -qx "$1" || gh project link "$1" --owner "$owner" --repo "$repo" >/dev/null
   cache "$id"; echo "linked Project $1 ($id) to $repo"
 }
 

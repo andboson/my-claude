@@ -118,6 +118,24 @@ rm "$tmp/state/status-fail"; opts Todo Backlog Done >"$tmp/state/status"
 got=$(jq -c '[.variables.o[].name]' "$tmp/mutation")
 [[ $got == '["To Refine","Todo","In Progress","To Review","Done","Backlog"]' ]] || { echo "FAIL extra options: $got"; fail=1; }
 
+# scope: read:project alone can't write the board
+setup; echo "X-Oauth-Scopes: read:project, repo" >"$tmp/state/auth"
+out=$("$here/init.sh"); has "fail scope"
+
+# link: a Project already linked to the repo is cached without linking it again
+setup; echo '{"data":{"repository":{"projectsV2":{"nodes":[{"id":"P3","number":3,"title":"Roadmap"}]}}}}' >"$tmp/state/linked"
+"$here/init.sh" link 3 >/dev/null
+! grep -q "project link" "$tmp/calls" || { echo "FAIL relinked an already-linked project"; fail=1; }
+[[ $(<.git/andboson-flow/project) == P3 ]] || { echo "FAIL already-linked project not cached"; fail=1; }
+
+# options: a Project with no Status field gets one, with the five columns
+setup; mkdir -p .git/andboson-flow; echo P1 >.git/andboson-flow/project
+echo '{"data":{"node":{"field":null}}}' >"$tmp/state/status"
+"$here/init.sh" options >/dev/null
+jq -e '(.query | contains("createProjectV2Field")) and .variables.p == "P1"' "$tmp/mutation" >/dev/null || { echo "FAIL Status field not created"; fail=1; }
+got=$(jq -c '[.variables.o[].name]' "$tmp/mutation")
+[[ $got == '["To Refine","Todo","In Progress","To Review","Done"]' ]] || { echo "FAIL new Status options: $got"; fail=1; }
+
 # labels: missing ones created, existing ones left alone
 setup; echo '[{"name":"wontfix"}]' >"$tmp/state/labels"
 "$here/init.sh" labels >/dev/null
