@@ -47,7 +47,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop |
 | `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](#shaping) the open questions) · Block on a question → `blocked` · Stop |
 | `shaping`, no brief | [Shape it](#shaping), then write the brief · Block on a question · Stop |
-| `blocked` | Answer arrived → `shaping` and re-triage · Post a reminder to the person · Stop |
+| `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body), then mark ready · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. |
@@ -87,7 +87,7 @@ Only one watcher per PR. While it runs, don't push to that branch yourself. When
 
   When it returns, relay the report in a few lines. A PR was opened → start the [CI watcher](#ci-watcher) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove `needs-design` if it's there. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs; never merge.
+- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs; never merge.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer. Each run ends by reporting what changed (card, PR, commit).
