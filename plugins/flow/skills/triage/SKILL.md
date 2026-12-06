@@ -45,7 +45,7 @@ List untriaged issues (state `new`), then blocked ones with a reply since the la
 
 Done when the issue carries one category, sits in the column the flow's states table gives for its new state, and has the comment that state needs.
 
-**Then offer the next step** with the question tool, unless `/flow` called this skill (it routes and asks itself). Never end with a line for the maintainer to type, except the two of a [clear before triage](../flow/SKILL.md#clear-before-triage). The next issue is #K, the top `new` card from `../flow/scripts/board.sh`:
+**Then offer the next step** with the question tool, unless `/flow` called this skill (it routes and asks itself). Never end with a line for the maintainer to type, except the fallback lines of a [clear before triage](../flow/SKILL.md#clear-before-triage), whose clear the agent otherwise runs itself. The next issue is #K, the top `new` card from `../flow/scripts/board.sh`:
 - `ready` → "Implement #N now" (`flow:implement`) (Recommended) · "Triage the next issue" · "Stop";
 - `shaping` → "Shape #N now" (Recommended) · "Triage the next issue" · "Stop";
 - `blocked` or `rejected` → "Triage the next issue" (Recommended) · "Stop".

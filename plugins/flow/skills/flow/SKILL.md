@@ -24,7 +24,7 @@ This file is the flow's single source of truth: [The flow](#the-flow) below defi
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the two lines of a [clear before triage](#clear-before-triage) (`/clear` is a built-in no tool can run).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the fallback lines of a [clear before triage](#clear-before-triage).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -77,24 +77,22 @@ Rule zero means a new issue needs none of this session's chat. Before triaging i
 - this session already routed, triaged or built an issue other than #K;
 - nothing it started is still running: the same check as [pickup](#flow-pickup)'s first guard.
 
-Then the triage choice becomes a pair: "Clear session, then triage #K (Recommended)" first, "Triage #K" second. Picking the clear choice runs nothing, moves no card and posts nothing: end the turn with exactly these two lines for the human to type:
+Then the triage choice becomes a pair: "Clear session, then triage #K (Recommended)" first, "Triage #K" second. The agent does the clear; the human types nothing. A self-clear only fires once the turn ends and carries nothing over, not even the next command, so the triage runs in a fresh session and this one is cleared. Picking the clear choice moves no card and posts nothing here:
+1. Start a fresh session (`start_session`, `context: "fresh"`, `initiation: "user_asked"`, title "Triage #K") with the prompt "Call the Skill tool with `flow:flow` and `#K`."
+2. Say in one line that #K's triage runs in that session, linked, and that this one is being cleared.
+3. Last call of the turn: `clear_session` with `session_id: "self"`.
+
+Fallbacks, each said in one line:
+- start refused (a turn another session or an event started can't start one) → propose it as a card instead (`initiation: "own_initiative"`, same prompt), and still clear;
+- clear refused (pinned, Remote Control, live work) → leave this session as it is; the triage still runs in the new session or card;
+- both refused, or the tools are missing (plain CLI) → end the turn with these two lines for the human to type:
 
 ```
 /clear
 /flow #K
 ```
 
-A fresh session, or one whose build agent or CI watcher hasn't reported yet, gets today's choices with no clear option. Suggest a clear for no other reason, and never run it yourself.
-
-## Quick merge
-
-In `awaiting-merge` only, `scripts/quick-merge.sh M` checks the ready PR against three fixed checklists and prints each item pass or fail, then a verdict:
-
-- **Awaiting merge**: not a draft; no changes requested; at least one CI check reported, and every one passed (or skipped), none still running.
-- **Small blast radius**: ≤ 200 changed lines; no CI config (`.github/` and the like); no dependency manifest or lockfile; no migration files.
-- **Two-way door**, a single revert undoes it: not a breaking change (no `!` type, no `BREAKING CHANGE` footer, no breaking CHANGELOG entry); no data or schema migration; merging triggers no release or tag (no base-branch workflow that a merge can start, on push, pull_request or workflow_run, uses release tooling).
-
-`verdict: quick merge` → "Merge PR #M (Recommended)" is the first choice. `verdict: needs review` → today's choices, and the summary names the failing item. Picking "Merge PR #M" is the human passing the merge gate: run `scripts/quick-merge.sh --merge M`, which re-runs the checks, CI included, on the current head, refuses if any now fails, and merges that head with the first method the repo allows (merge commit, then squash, then rebase; never `--auto`). `scripts/quick-merge.test.sh` tests it. Report the merge and route again; `Closes #N` and the board close the issue and move the card.
+A fresh session, or one whose build agent or CI watcher hasn't reported yet, gets today's choices with no clear option: a clear would drop the pending report. Suggest a clear for no other reason.
 
 ## Shaping
 
