@@ -35,7 +35,7 @@ stateDiagram-v2
     new --> shaping: triage
     shaping --> ready: you approve the brief
     ready --> building: implement
-    building --> verifying: draft PR opened
+    building --> verifying: PR opened
     verifying --> awaiting_merge: review clean, CI green
     awaiting_merge --> done: you merge
     done --> [*]
@@ -52,8 +52,8 @@ Every state maps to a board column. Where states share a column, a label tells t
 | `blocked` | To Refine | `needs-info` |
 | `ready` | Todo | — |
 | `building` | In Progress | — |
-| `verifying` | To Review | PR is a draft |
-| `awaiting-merge` | To Review | PR is ready |
+| `verifying` | To Review | PR open, CI not green yet, changes requested, or a draft |
+| `awaiting-merge` | To Review | PR open, not a draft, CI green |
 | `done` | Done | — |
 | `rejected` | Done | `wontfix`, closed as not planned |
 
@@ -65,24 +65,24 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | --- | --- | --- |
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
-| Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a draft PR |
-| Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green, PR marked ready |
+| Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
+| Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green |
 | Ship | you merge | — |
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
-After a draft PR opens, a background **CI watcher** agent waits for the checks. It fixes failures, up to 3 attempts, and reports when CI is green or what still fails. It never edits `.github/`, weakens tests, force-pushes, marks the PR ready or merges.
+After a PR opens, a background **CI watcher** agent waits for the checks. It fixes failures, up to 3 attempts, and reports when CI is green or what still fails. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges.
 
 ## Gates
 
-Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow never merges.
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a ready PR with a small blast radius that a single revert undoes: ≤ 200 changed lines, no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;
 - pushing the issue's branch;
-- opening a draft PR with `Closes #N`;
+- opening a PR ready for review (never a draft) with `Closes #N`;
 - the CI watcher's fixes;
-- marking the PR ready once review is clean and CI is green.
+- marking a draft PR ready again once review is clean and CI is green.
 
 Branch, commit and PR work goes through `andboson:pr`. Merging, pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
 

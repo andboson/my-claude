@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Builds a tracker issue test-first from its agent brief, reviews it, and hands it over as a draft pull request, keeping the repo's board in step. Use when asked to implement or pick up a tracker issue by number (#N).
+description: Builds a tracker issue test-first from its agent brief, reviews it, and hands it over as a pull request ready for review, keeping the repo's board in step. Use when asked to implement or pick up a tracker issue by number (#N).
 metadata:
   credits:
     - source: the implement skill (mattpocock/skills)
@@ -15,10 +15,10 @@ The **agent brief** comment on the issue is the contract; the issue body is cont
 1. **Start.** Fetch the issue and state its title. Move the card to the building column. Through `andboson:pr` (Skill tool): when the issue already has a branch (its open PR's head, or the one a `Blocked:` comment names), check it out, pull it and continue there, reusing its PR. Otherwise work on a new branch from the up-to-date default branch, named for the issue (`fix/23-short-slug`, `feat/...`), with no upstream set until the first push.
 2. **Build.** Call the Skill tool with `mattpocock-skills:tdd`, one acceptance criterion at a time, at the seams the brief names. Typecheck and run single test files as you go; the full suite and the repo's lint once at the end. Run every test, build and lint command non-interactively (no watch mode) under a time limit (`timeout 600 <cmd>`, or the runner's own flag such as `go test -timeout 10m` where `timeout` is missing); a timeout counts as a failed attempt. Write the CHANGELOG or ADR the brief asks for.
 3. **Review.** Review the diff against the brief: every acceptance criterion met and tested, nothing outside "Out of scope". For Go, call the Skill tool with `andboson:go-review`; otherwise `code-review`. Fix what it finds.
-4. **Hand over.** All of this through `andboson:pr` (Skill tool; plain `git`/`gh` only if it's refused). Commit. Then, as the flow's authorization allows: push, and unless the branch already has one, open a **draft** PR against the default branch with `Closes #N` and the brief's acceptance criteria as a checklist (`andboson:pr` writes the body). Where the repo's `CLAUDE.md` forbids it, stop after the commit and say what's left.
+4. **Hand over.** All of this through `andboson:pr` (Skill tool; plain `git`/`gh` only if it's refused). Commit. Then, as the flow's authorization allows: push, and unless the branch already has one, open a PR **ready for review** (never a draft) against the default branch with `Closes #N` and the brief's acceptance criteria as a checklist (`andboson:pr` writes the body). Where the repo's `CLAUDE.md` forbids it, stop after the commit and say what's left.
 5. **Watch CI.** Started by `/flow` as its subagent: skip this step and report the PR; the router starts the watcher. Otherwise start the [CI watcher](../flow/SKILL.md#ci-watcher) on the new PR, then tell the user: "An agent is watching PR #M's CI. It fixes failures, up to 3 attempts, and reports when the checks pass or when it gives up."
 
-Done when every acceptance criterion has a passing test, the full suite and lint are green, and the work is committed, and pushed with a draft PR and a CI watcher running where allowed.
+Done when every acceptance criterion has a passing test, the full suite and lint are green, and the work is committed, and pushed with an open PR and a CI watcher running where allowed.
 
 Out-of-scope findings go in the PR body as follow-ups, not into the diff.
 
