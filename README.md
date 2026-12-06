@@ -6,7 +6,7 @@ My Claude Code mods and skills.
 | --- | --- |
 | [session-mod](mods/session-mod) | Docked pane with live session stats, the branch's pull request and system load |
 | [andboson](plugins/andboson/skills) | Go conventions, a Go code review, comment cleanup, and branches, commits and pull requests |
-| [flow](plugins/flow/skills/flow/README.md) | An issue-to-merge workflow on GitHub: flow, triage and implement |
+| [flow](plugins/flow/skills/flow/README.md) | An issue-to-merge workflow on GitHub: flow, triage, implement and retro |
 
 ## Skills
 
@@ -18,6 +18,7 @@ My Claude Code mods and skills.
 | `/andboson:pr` | Creates branches, commits and pull requests, and writes PR descriptions |
 | [`/flow:flow`](plugins/flow/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
 | `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a PR ready for review, keeping the board in step |
+| `/flow:retro` | Turns review findings and blockers that recurred in the last week into proposed fixes; each one you accept becomes an issue. Takes a number of days |
 | `/flow:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
 
 Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `golangci-lint` for the lint step. The review's mutation probe asks for permission to run commands; if denied, it is skipped.
