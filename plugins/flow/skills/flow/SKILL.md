@@ -19,7 +19,7 @@ This file is the flow's single source of truth: [The flow](#the-flow) below defi
 3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
-   - leaving `verifying`: CI green, review findings resolved, PR body quotes the AC;
+   - leaving `verifying`: CI green, review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
    - in `awaiting-merge`: run `scripts/quick-merge.sh M` ([quick merge](#quick-merge)) and print each checklist line, pass or fail;
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
@@ -51,7 +51,7 @@ Unattended: built to run on a schedule (`/loop 1h /flow:flow pickup`), so it nev
 4. **Build** it as in [running a step](#running-a-step): a fresh agent, then the CI watcher on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
 5. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the watcher's state. Then end the run.
 
-Pickup never triages, shapes, approves a brief, marks a PR ready or merges, and never runs `quick-merge.sh --merge`: the human's `/flow` does those. Its report may say a ready PR qualifies for quick merge.
+Pickup never triages, shapes, approves a brief or merges, and never runs `quick-merge.sh --merge`: the human's `/flow` does those. Its report may say a ready PR qualifies for quick merge.
 
 ## Choices
 
@@ -65,7 +65,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
-| `verifying` | Fix the failing exit item (review, CI, PR body), then mark ready · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. Never offers merge. |
+| `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. Never offers merge. |
 | `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, the top `new` one (`flow:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
@@ -99,9 +99,9 @@ A background agent that sees a PR's CI through to green. Start it right after a 
 > 1. `gh pr checks M --watch` (blocks until every check finishes). All passed → stop and report success: the checks and their results.
 > 2. A check failed → read why: `gh run view <run-id> --log-failed`. Fix the root cause on the branch, run the failing check locally if you can, then commit and push to `<branch>` through the `andboson:pr` skill (Skill tool; plain `git` only if it's refused). Then go back to step 1.
 > Stop after 3 fix attempts and report what still fails, what you tried, and your best guess at the cause. Also stop and report when a failure isn't the code's fault (flaky infrastructure, missing secrets, runner outage) or when fixing it needs a decision.
-> Never: edit `.github/` or CI config, skip, delete or weaken a test or lint rule, force-push, push to another branch, mark the PR ready, merge.
+> Never: edit `.github/` or CI config, skip, delete or weaken a test or lint rule, force-push, push to another branch, convert the PR to draft, merge.
 
-Only one watcher per PR. While it runs, don't push to that branch yourself. When it reports, relay the result to the user in one or two lines: green (and the next step, usually marking the PR ready), or what's still failing after its attempts.
+Only one watcher per PR. While it runs, don't push to that branch yourself. When it reports, relay the result to the user in one or two lines: green (the issue is now `awaiting-merge`: route it), or what's still failing after its attempts.
 
 ## Running a step
 
@@ -122,10 +122,10 @@ One transition per answer. Each run ends by reporting what changed (card, PR, co
 #23 · verifying · card To Review (ok)
 Exit: CI green ✓ · review clean ✓ · AC quoted in PR body ✗
 Silent decisions: none
-Next: add the AC to PR #37's body, then mark it ready
+Next: add the AC to PR #37's body
 ```
 
-Then the question: `Fix PR body and mark ready (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
+Then the question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
 Keep to that shape; detail only where a check failed. Outside a confirmed run, change nothing but card positions.
 
@@ -141,9 +141,9 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 | `shaping` | open questions remain | AC written and approved | To Refine + `needs-design` |
 | `blocked` | waiting on a person's answer; the label wins over a branch or PR | answer arrives → `shaping` (revise the brief, then Resume on the existing branch) | To Refine + `needs-info` |
 | `ready` | agent brief approved | an agent picks it up | Todo |
-| `building` | branch, no PR yet | draft PR opened | In Progress |
-| `verifying` | draft PR; agent reviewing and fixing | review clean, CI green, PR marked ready | To Review (PR draft) |
-| `awaiting-merge` | PR ready for review | **human** merges | To Review (PR ready) |
+| `building` | branch, no PR yet | PR opened, ready for review | In Progress |
+| `verifying` | open PR whose CI isn't green yet, has changes requested, or was turned back into a draft; agent fixing | CI green, review clean, AC in PR body | To Review |
+| `awaiting-merge` | open PR, not a draft, CI green, no changes requested | **human** merges | To Review |
 | `done` | merged | — | Done |
 | `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
 
@@ -169,8 +169,8 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 | Triage | `flow:triage` | lane, category, brief or notes | `shaping` / `ready` / `blocked` / `rejected` |
 | Shape | [shaping](#shaping): questions with suggested answers, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary/ADR updates, brief | `ready` after the human approves |
 | Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
-| Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
-| Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, PR ready | `awaiting-merge` |
+| Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, PR ready for review | `verifying` |
+| Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, CI green | `awaiting-merge` |
 | Ship | the human merges | — | `done` |
 | Learn | `/retro` (user-invoked), weekly | lint rules, tests, CLAUDE.md lines from repeated findings | — |
 
@@ -185,14 +185,14 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 ## Rules
 
 - **AC are the thread**: triage writes them, build tests them, review checks them, the PR body quotes them.
-- **Done means pushed.** Work staged in a worktree isn't done; build ends with a draft PR.
+- **Done means pushed.** Work staged in a worktree isn't done; build ends with an open PR.
 - **Git and PR work goes through `andboson:pr`.** Creating a branch, committing, opening a PR, writing or editing its body, marking it ready: call the Skill tool with `andboson:pr` first. Plain `git` and `gh` only when the tool refuses it, and say so.
 - **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
 - **The stage that finishes moves the card.**
 
 ## Authorization
 
-Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a **draft** PR with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark the PR ready once review is clean and CI is green.
+Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 

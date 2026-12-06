@@ -17,7 +17,7 @@ My Claude Code mods and skills.
 | `/andboson:go-review` | Reviews a diff, branch or PR in a forked subagent. Takes a base ref or PR number |
 | `/andboson:pr` | Creates branches, commits and pull requests, and writes PR descriptions |
 | [`/flow:flow`](plugins/flow/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
-| `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a draft PR, keeping the board in step |
+| `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a PR ready for review, keeping the board in step |
 | `/flow:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
 
 Needs `git`. PR work needs `gh` signed in; Go work needs the Go toolchain, and `golangci-lint` for the lint step. The review's mutation probe asks for permission to run commands; if denied, it is skipped.
