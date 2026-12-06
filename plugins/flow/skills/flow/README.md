@@ -12,6 +12,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | --- | --- |
 | `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
+| `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, and offers to fix each gap |
 | `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the CI watcher on its PR. Never asks; skips the run while its last build or CI watcher is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
@@ -106,15 +107,15 @@ Priority is the order of cards within each column, as you drag them on the board
 | `board.sh` | Whole board in one GraphQL call, in card order: state, column, labels, PRs with CI and review |
 | `issue.sh N [SINCE]` | Issue body and comments, cached until the issue's `updatedAt` changes |
 | `move.sh N "Column"` | Moves a card in one call |
+| `init.sh [projects\|link N\|create\|options\|labels]` | `/flow:init`'s audit, read-only; with an argument, fixes one board gap |
 | `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
 
 The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.
 
 ## Setup
 
-1. Have `gh` signed in with the `project` scope: `gh auth refresh -s project`.
-2. Put the repo's issues on a GitHub Project (v2) with a single-select `Status` field: To Refine, Todo, In Progress, To Review, Done. If your columns are named differently, the flow asks once how they map.
-3. Create the labels `needs-design`, `needs-info` and `wontfix` in the repo.
-4. In the project's Workflows settings: *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
-5. Install Matt Pocock's `mattpocock-skills`, for `tdd`, `grilling` and `domain-modeling`, from any marketplace that carries it. For example: `claude plugin marketplace add mattpocock/skills`, then `claude plugin install mattpocock-skills@mattpocock`.
-6. Install the plugin: `claude plugin install flow --marketplace andboson/my-claude`. It brings `andboson` with it, for `pr` and `go-review`.
+1. Install Matt Pocock's `mattpocock-skills`, for `tdd`, `grilling` and `domain-modeling`, from any marketplace that carries it. For example: `claude plugin marketplace add mattpocock/skills`, then `claude plugin install mattpocock-skills@mattpocock`.
+2. Install the plugin: `claude plugin install flow --marketplace andboson/my-claude`. It brings `andboson` with it, for `pr` and `go-review`.
+3. Have `gh` signed in with the `project` scope: `gh auth refresh -s project`.
+4. Run `/flow:init` in the repo. It checks for agent steering files, an architecture doc and a glossary, and that the repo has a GitHub Project (v2) with a `Status` field holding To Refine, Todo, In Progress, To Review, Done and the labels `needs-design`, `needs-info` and `wontfix`. It offers to fix each gap (draft the doc, link or create the Project, add the columns and labels) and writes only what you accept. If your columns are named differently, the flow asks once how they map.
+5. In the project's Workflows settings, which `/flow:init` can't reach: *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
