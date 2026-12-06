@@ -16,6 +16,8 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
+Before triaging a new issue in a session that already worked on another, with none of its agents or CI watchers still running, the flow recommends starting fresh: pick it and type the two lines it gives you, `/clear` then `/flow #N`.
+
 To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you don't work in, since the build agent switches branches:
 
 ```

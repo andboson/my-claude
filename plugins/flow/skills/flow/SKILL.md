@@ -24,7 +24,7 @@ This file is the flow's single source of truth: [The flow](#the-flow) below defi
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses.
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the two lines of a [clear before triage](#clear-before-triage) (`/clear` is a built-in no tool can run).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -37,7 +37,7 @@ Run `scripts/board.sh` once and report from its lines alone (no issue text neede
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
 
-End by asking as in step 7, with the recommended action first and the next two candidates as the other options. Priority: drift and WIP over cap, your gates, the queue's top card, then (queue empty) triage of the top `new` card.
+End by asking as in step 7, with the recommended action first and the next two candidates as the other options. Priority: drift and WIP over cap, your gates, the queue's top card, then (queue empty) triage of the top `new` card. When that triage is the recommendation and [clear before triage](#clear-before-triage) applies, its pair takes the first two slots and one other candidate follows.
 
 ## `/flow pickup`
 
@@ -59,17 +59,32 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 
 | State | Choices |
 |---|---|
-| `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop |
+| `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop. When [clear before triage](#clear-before-triage) applies, its pair replaces "Triage it". |
 | `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](#shaping) the open questions) · Block on a question → `blocked` · Stop |
 | `shaping`, no brief | [Shape it](#shaping), then write the brief · Block on a question · Stop |
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. Never offers merge. |
-| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, the top `new` one (`flow:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. Any checklist item fails → no merge choice; the summary names the failing item. |
+| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear before triage](#clear-before-triage) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` for the merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
 A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
+
+## Clear before triage
+
+Rule zero means a new issue needs none of this session's chat. Before triaging issue #K, offer a fresh session when both hold:
+- this session already routed, triaged or built an issue other than #K;
+- nothing it started is still running: the same check as [pickup](#flow-pickup)'s first guard.
+
+Then the triage choice becomes a pair: "Clear session, then triage #K (Recommended)" first, "Triage #K" second. Picking the clear choice runs nothing, moves no card and posts nothing: end the turn with exactly these two lines for the human to type:
+
+```
+/clear
+/flow #K
+```
+
+A fresh session, or one whose build agent or CI watcher hasn't reported yet, gets today's choices with no clear option. Suggest a clear for no other reason, and never run it yourself.
 
 ## Quick merge
 
