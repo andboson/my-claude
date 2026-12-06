@@ -50,6 +50,7 @@ checks='[{"name":"test","conclusion":"FAILURE"}]' pr 10 src/a.go; expect "needs 
 checks='[{"name":"test","status":"IN_PROGRESS","conclusion":""}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
 checks='[{"context":"ext","state":"PENDING"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: ext)"
 checks='[{"name":"lint","conclusion":"SKIPPED"}]' pr 10 src/a.go; expect "quick merge"
+checks='[]' pr 10 src/a.go;                      expect "needs review" "CI green (not green: no checks reported)"
 pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
@@ -102,6 +103,13 @@ git rm -q .github/workflows/release.yml
 printf 'on:\n  pull_request:\n    types: [closed]\njobs:\n  r:\n    steps:\n      - uses: softprops/action-gh-release@v2\n' >.github/workflows/on-merge.yml
 git add . && git commit -qm on-merge && git update-ref refs/remotes/origin/main HEAD
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/on-merge.yml)"
+git rm -q .github/workflows/on-merge.yml
+printf '"on":\n    workflow_dispatch:\n    schedule:\n      - cron: "0 0 * * 1"\njobs:\n  r:\n    steps:\n      - run: goreleaser release\n' >.github/workflows/manual.yml
+git add . && git commit -qm manual && git update-ref refs/remotes/origin/main HEAD
+pr 10 src/a.go;                                  expect "quick merge"
+printf '"on":\n    push:\n      branches: [main]\njobs:\n  r:\n    steps:\n      - run: goreleaser release\n' >.github/workflows/manual.yml
+git add . && git commit -qm quoted && git update-ref refs/remotes/origin/main HEAD
+pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/manual.yml)"
 git update-ref -d refs/remotes/origin/main
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (origin/main not found)"
 
