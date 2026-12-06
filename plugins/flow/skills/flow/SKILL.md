@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its board card, checks the stage's exit criterion, then offers the next transitions as choices and runs the one you pick, looping until you stop. With no issue, shows what waits on you.
+description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its board card, checks the stage's exit criterion, then offers the next transitions as choices and runs the one you pick, looping until you stop. With no issue, shows what waits on you. With `pickup`, builds the top ready card unattended, for a schedule.
 disable-model-invocation: true
 ---
 
@@ -37,6 +37,21 @@ Run `scripts/board.sh` once and report from its lines alone (no issue text neede
 4. **Agent queue**: the top three `ready` cards.
 
 End by asking as in step 7, with the recommended action first and the next two candidates as the other options. Priority: drift and WIP over cap, your gates, the queue's top card, then (queue empty) triage of the top `new` card.
+
+## `/flow pickup`
+
+Unattended: built to run on a schedule (`/loop 1h /flow:flow pickup`), so it never asks anything. It builds at most one `ready` card per run. Every card it can take has a brief the human already approved, so no gate is skipped.
+
+1. **Guards.** Run `scripts/board.sh`. Skip the run, changing nothing, when any of these holds, and say which:
+   - the working tree has uncommitted changes;
+   - an issue is `building` (one build at a time per checkout);
+   - `awaiting-merge` is at its [WIP limit](#wip-limits);
+   - no `ready` card is in the small lane (spec-lane cards need typed commands; pass over them).
+2. **Pick** the top small-lane `ready` card, in board order. Fix its drift as in step 3.
+3. **Build** it as in [running a step](#running-a-step): a fresh agent, then the CI watcher on its PR. A blocker becomes `blocked` on the issue, as the implement skill's "Blocked" section sets out, and waits there for the human.
+4. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the watcher's state.
+
+Pickup never triages, shapes, approves a brief, marks a PR ready or merges: the human's `/flow` does those.
 
 ## Choices
 
