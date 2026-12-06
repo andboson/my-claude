@@ -70,6 +70,9 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
 | Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green |
 | Ship | you merge | — |
+| Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
+
+Every PR `flow:implement` opens carries a `Review findings` section: what its review found and what was done, or `None.` `/flow:retro` reads those sections, `Blocked:` comments and human review comments, groups what recurred, and asks you to accept, edit or drop a proposed fix for each. Each accepted one becomes an issue in To Refine; the retro changes nothing else.
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
@@ -103,6 +106,7 @@ Priority is the order of cards within each column, as you drag them on the board
 | `board.sh` | Whole board in one GraphQL call, in card order: state, column, labels, PRs with CI and review |
 | `issue.sh N [SINCE]` | Issue body and comments, cached until the issue's `updatedAt` changes |
 | `move.sh N "Column"` | Moves a card in one call |
+| `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
 
 The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.
 

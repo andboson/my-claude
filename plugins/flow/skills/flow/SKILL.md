@@ -188,7 +188,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 | Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, PR ready for review | `verifying` |
 | Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, CI green | `awaiting-merge` |
 | Ship | the human merges | — | `done` |
-| Learn | `/retro` (user-invoked), weekly | lint rules, tests, CLAUDE.md lines from repeated findings | — |
+| Learn | `flow:retro` (user-invoked), weekly | issues proposing lint rules, tests, CLAUDE.md lines from repeated findings and blockers | — |
 
 ## Gates
 
@@ -219,6 +219,7 @@ A GitHub Project (v2) the repo's issues are on, with a single-select `Status` fi
 - **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title. Exit 2 means it found several projects: ask the human which, and write its id where the message says.
 - **`scripts/issue.sh N [SINCE]`**: the issue's body and comments. Pass the `updatedAt` you last read as `SINCE` and it prints only "unchanged" when nothing changed.
 - **`scripts/move.sh N "<column>"`**: moves the card. An unknown column prints the real ones.
+- **`scripts/retro.sh [DAYS]`**: the evidence `flow:retro` reads: merged PRs' `Review findings`, `Blocked:` issue comments and human review comments in the window.
 - **Different column names**: ask the human once how they map to the states, and use that for the session.
 
 ### Cache
