@@ -54,7 +54,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | --- | --- | --- |
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
-| Build | `flow:implement` | tests for each acceptance criterion, commits, a draft PR |
+| Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a draft PR |
 | Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green, PR marked ready |
 | Ship | you merge | — |
 

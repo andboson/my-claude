@@ -16,7 +16,7 @@ The **agent brief** comment on the issue is the contract; the issue body is cont
 2. **Build.** Call the Skill tool with `mattpocock-skills:tdd`, one acceptance criterion at a time, at the seams the brief names. Typecheck and run single test files as you go; the full suite and the repo's lint once at the end. Write the CHANGELOG or ADR the brief asks for.
 3. **Review.** Review the diff against the brief: every acceptance criterion met and tested, nothing outside "Out of scope". For Go, call the Skill tool with `andboson:go-review`; otherwise `code-review`. Fix what it finds.
 4. **Hand over.** All of this through `andboson:pr` (Skill tool; plain `git`/`gh` only if it's refused). Commit. Then, as the flow's authorization allows: push, open a **draft** PR against the default branch with `Closes #N` and the brief's acceptance criteria as a checklist (`andboson:pr` writes the body). Where the repo's `CLAUDE.md` forbids it, stop after the commit and say what's left.
-5. **Watch CI.** Start the [CI watcher](../flow/SKILL.md#ci-watcher) on the new PR, then tell the user: "An agent is watching PR #M's CI. It fixes failures, up to 3 attempts, and reports when the checks pass or when it gives up."
+5. **Watch CI.** Started by `/flow` as its subagent: skip this step and report the PR; the router starts the watcher. Otherwise start the [CI watcher](../flow/SKILL.md#ci-watcher) on the new PR, then tell the user: "An agent is watching PR #M's CI. It fixes failures, up to 3 attempts, and reports when the checks pass or when it gives up."
 
 Done when every acceptance criterion has a passing test, the full suite and lint are green, and the work is committed, and pushed with a draft PR and a CI watcher running where allowed.
 
