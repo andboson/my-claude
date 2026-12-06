@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Tests quick-merge.sh against a stub gh and a throwaway git repo. Run: ./quick-merge.test.sh
+set -euo pipefail
+script=$(cd "$(dirname "$0")" && pwd)/quick-merge.sh
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin" "$tmp/repo"
+
+# stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges
+cat >"$tmp/bin/gh" <<EOF
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "pr view") cat "$tmp/pr.json" ;;
+  "pr diff") cat "$tmp/diff" ;;
+  "repo view") jq -r "\${@: -1}" "$tmp/repo.json" ;;
+  "pr merge") grep -qx -- "\$4" "$tmp/reject" 2>/dev/null && exit 1; echo "\$*" >"$tmp/merged" ;;
+esac
+EOF
+chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH"
+
+cd "$tmp/repo"
+git init -q && git config user.email t@t && git config user.name t
+mkdir -p .github/workflows
+printf 'on:\n  pull_request:\n  push:\n    branches: [main]\njobs: {}\n' >.github/workflows/ci.yml
+git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
+
+pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count from $title $prbody $body $changed
+  jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
+    --argjson c "${changed:-$(($# - 1))}" \
+    '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
+      changedFiles: $c, files: ($ARGS.positional | map({path: .})),
+      commits: [{messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
+}
+fail=0
+expect() { # expect VERDICT [FAILING-ITEM]
+  out=$("$script" 7)
+  if ! grep -qx "verdict: $1" <<<"$out" || { [[ -n ${2:-} ]] && ! grep -q "^fail $2" <<<"$out"; }; then
+    echo "FAIL ($1 ${2:-}):"; echo "$out"; fail=1
+  fi
+}
+
+pr 200 src/a.go;                                 expect "quick merge"
+pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
+pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
+pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
+pr 10 web/pnpm-lock.yaml;                        expect "needs review" "no dependency manifest"
+pr 10 db/migrations/001_init.sql;                expect "needs review" "no migration files"
+pr 10 db/schema.sql;                             expect "needs review" "no data or schema migration"
+title='feat(api)!: drop v1' pr 10 src/a.go;      expect "needs review" "not a breaking change"
+body='BREAKING CHANGE: v1 is gone' pr 10 src/a.go; expect "needs review" "not a breaking change"
+prbody=$'Drops v1.\n\nBREAKING CHANGE: v1 is gone' pr 10 src/a.go; expect "needs review" "not a breaking change"
+title='fix(ui): avoid a breaking change in tooltip' pr 10 src/a.go; expect "quick merge"
+changed=101 pr 10 src/a.go;                      expect "needs review" "every changed file listed (1 of 101)"
+printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- **Breaking:** drop v1\n' >"$tmp/diff"
+pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry"
+printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- add quick merge\n' >"$tmp/diff"
+pr 10 CHANGELOG.md;                              expect "quick merge"
+
+
+# --merge picks merge commit, then squash, then rebase, on the checked head
+pr 10 src/a.go
+for c in '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true} merge' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true} squash' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true} rebase'; do
+  echo "${c% *}" >"$tmp/repo.json"; rm -f "$tmp/merged"
+  "$script" --merge 7 >/dev/null
+  [[ $(<"$tmp/merged") == "pr merge 7 --${c##* } --match-head-commit abc123" ]] || { echo "FAIL merge method ${c##* }: $(<"$tmp/merged")"; fail=1; }
+done
+echo '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
+rm -f "$tmp/merged"
+if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged with no method allowed"; fail=1; fi
+
+# a ruleset refusing merge commits falls through to squash
+echo '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
+echo --merge >"$tmp/reject"; rm -f "$tmp/merged"
+"$script" --merge 7 >/dev/null
+[[ $(<"$tmp/merged") == "pr merge 7 --squash --match-head-commit abc123" ]] || { echo "FAIL fallback: $(<"$tmp/merged")"; fail=1; }
+rm "$tmp/reject"
+
+# --merge refuses a PR that no longer passes
+rm -f "$tmp/merged"; pr 300 src/a.go
+if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged a needs-review PR"; fail=1; fi
+
+# without --merge it never merges
+rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null
+[[ ! -e $tmp/merged ]] || { echo "FAIL check merged"; fail=1; }
+
+printf 'on:\n  push:\n    branches: [main]\njobs:\n  r:\n    steps:\n      - uses: googleapis/release-please-action@v4\n' >.github/workflows/release.yml
+git add . && git commit -qm release && git update-ref refs/remotes/origin/main HEAD
+pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/release.yml)"
+git update-ref -d refs/remotes/origin/main
+pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (origin/main not found)"
+
+((fail == 0)) && echo "all quick-merge tests passed"
+exit "$fail"
