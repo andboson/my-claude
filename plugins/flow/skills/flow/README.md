@@ -12,7 +12,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | --- | --- |
 | `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
-| `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the CI watcher on its PR. Never asks; skips the run when the tree is dirty, a build is running, or 3 PRs already wait for your merge |
+| `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the CI watcher on its PR. Never asks; skips the run while its last build or CI watcher is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
@@ -21,6 +21,8 @@ To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you d
 ```
 /loop 1h /flow:flow pickup
 ```
+
+`/loop` runs only while that session stays open, and the CI watchers it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 
 Pickup only builds briefs you approved, so both gates stay yours. A blocker ends as `blocked` on the issue, with a `Blocked:` comment for you to answer.
 

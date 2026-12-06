@@ -43,13 +43,12 @@ End by asking as in step 7, with the recommended action first and the next two c
 Unattended: built to run on a schedule (`/loop 1h /flow:flow pickup`), so it never asks anything. It builds at most one `ready` card per run. Every card it can take has a brief the human already approved, so no gate is skipped.
 
 1. **Guards.** Run `scripts/board.sh`. Skip the run, changing nothing, when any of these holds, and say which:
-   - the working tree has uncommitted changes;
-   - an issue is `building` (one build at a time per checkout);
-   - `awaiting-merge` is at its [WIP limit](#wip-limits);
-   - no `ready` card is in the small lane (spec-lane cards need typed commands; pass over them).
-2. **Pick** the top small-lane `ready` card, in board order. Fix its drift as in step 3.
-3. **Build** it as in [running a step](#running-a-step): a fresh agent, then the CI watcher on its PR. A blocker becomes `blocked` on the issue, as the implement skill's "Blocked" section sets out, and waits there for the human.
-4. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the watcher's state.
+   - a build agent or [CI watcher](#ci-watcher) this session started is still running (they share this checkout);
+   - `awaiting-merge` is at its [WIP limit](#wip-limits).
+2. **Stalls.** Nothing of this session is running, yet an issue is `building` with its card unchanged for 2 hours, or the working tree has uncommitted changes: the build that left them died. Mark that issue blocked (the one whose branch is checked out, for a dirty tree), as the implement skill's "Blocked" section sets out, with a `Blocked:` comment saying the build stalled and listing any uncommitted files, which you leave as they are. Then skip the run. A dirty tree on no issue's branch: skip and say so. An issue `building` for less than 2 hours: skip; it may be building elsewhere.
+3. **Pick** the top `ready` card, in board order, whose brief (`scripts/issue.sh N`) chose the small lane; pass over spec-lane cards, which need typed commands. None → skip. Fix its drift as in step 3 of `/flow #N`.
+4. **Build** it as in [running a step](#running-a-step): a fresh agent, then the CI watcher on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
+5. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the watcher's state. Then end the run.
 
 Pickup never triages, shapes, approves a brief, marks a PR ready or merges: the human's `/flow` does those.
 
