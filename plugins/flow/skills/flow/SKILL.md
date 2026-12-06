@@ -19,7 +19,7 @@ This file is the flow's single source of truth: [The flow](#the-flow) below defi
 3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
-   - leaving `verifying`: CI green, review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
+   - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup folds `flow/review` into CI, so a failed review shows there as red CI and a missing one not at all), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
    - in `awaiting-merge`: run `scripts/quick-merge.sh M` ([quick merge](#quick-merge)) and print each checklist line, pass or fail;
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
@@ -32,7 +32,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into within a column, which is the order `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
-1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, no changes requested; a ready PR whose CI is still running is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval.
+1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift.
 2. **WIP**: count per capped state; flag any over.
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
@@ -44,12 +44,12 @@ End by asking as in step 7, with the recommended action first and the next two c
 Unattended: built to run on a schedule (`/loop 1h /flow:flow pickup`), so it never asks anything. It builds at most one `ready` card per run. Every card it can take has a brief the human already approved, so no gate is skipped.
 
 1. **Guards.** Run `scripts/board.sh`. Skip the run, changing nothing, when any of these holds, and say which:
-   - a build agent or [CI watcher](#ci-watcher) this session started is still running (they share this checkout);
-   - `awaiting-merge` is at its [WIP limit](#wip-limits).
+   - a build agent or [verify agent](#verify-agent) this session started is still running (they share this checkout);
+   - `awaiting-merge` is at its [WIP limit](#wip-limits), counting only PRs whose `scripts/quick-merge.sh M` passes `flow/review success on head`.
 2. **Stalls.** Nothing of this session is running, yet an issue is `building` with its card unchanged for 2 hours, or the working tree has uncommitted changes: the build that left them died. Mark that issue blocked (the one whose branch is checked out, for a dirty tree), as the implement skill's "Blocked" section sets out, with a `Blocked:` comment saying the build stalled and listing any uncommitted files, which you leave as they are. Then skip the run. A dirty tree on no issue's branch: skip and say so. An issue `building` for less than 2 hours: skip; it may be building elsewhere.
 3. **Pick** the top `ready` card, in board order, whose brief (`scripts/issue.sh N`) chose the small lane; pass over spec-lane cards, which need typed commands. None → skip. Fix its drift as in step 3 of `/flow #N`.
-4. **Build** it as in [running a step](#running-a-step): a fresh agent, then the CI watcher on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
-5. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the watcher's state. Then end the run.
+4. **Build** it as in [running a step](#running-a-step): a fresh agent, then the [verify agent](#verify-agent) on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
+5. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the verify agent's state. Then end the run.
 
 Pickup never triages, shapes, approves a brief or merges, and never runs `quick-merge.sh --merge`: the human's `/flow` does those. Its report may say a ready PR qualifies for quick merge.
 
@@ -65,7 +65,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
-| `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. Never offers merge. |
+| `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
 | `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` for the merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
@@ -83,7 +83,7 @@ Picking it moves no card and posts nothing: say in one line that the session is 
 
 In `awaiting-merge` only, `scripts/quick-merge.sh M` checks the ready PR against three fixed checklists and prints each item pass or fail, then a verdict:
 
-- **Awaiting merge**: not a draft; no changes requested; at least one CI check reported, and every one passed (or skipped), none still running.
+- **Awaiting merge**: not a draft; no changes requested; at least one CI check reported, and every one passed (or skipped), none still running; `flow/review` is `success` on the head (missing, pending or failure fails it).
 - **Small blast radius**: ≤ 200 changed lines; no CI config (`.github/` and the like); no dependency manifest or lockfile; no migration files.
 - **Two-way door**, a single revert undoes it: not a breaking change (no `!` type, no `BREAKING CHANGE` footer, no breaking CHANGELOG entry); no data or schema migration; merging triggers no release or tag (no base-branch workflow that a merge can start, on push, pull_request or workflow_run, uses release tooling).
 
@@ -100,25 +100,28 @@ Every shaping question goes through the question tool, overriding grilling's tex
 
 Done when no question is open. Then write or revise the brief and offer the brief gate.
 
-## CI watcher
+## Verify agent
 
-A background agent that sees a PR's CI through to green. Start it right after a PR is opened or after a push you want watched: call the Agent tool (`general-purpose`, in the background) with the PR number, the branch, the working directory and this brief:
+A background agent that reviews a PR independently, fixes what it finds, then sees its CI through to green. It is the only agent that pushes to the branch while it runs. Start it whenever a PR is opened or updated by a build or Resume, in [pickup](#flow-pickup), and on "Re-run review": call the Agent tool (`general-purpose`, in the background) with the issue number, the PR number, the branch, the working directory, the absolute path of this skill's `scripts` directory as `<flow-scripts>`, and this brief:
 
-> Watch PR #M's CI on branch `<branch>` and get it green. Loop:
-> 1. `gh pr checks M --watch` (blocks until every check finishes). All passed → stop and report success: the checks and their results.
-> 2. A check failed → read why: `gh run view <run-id> --log-failed`. Fix the root cause on the branch, run the failing check locally if you can, then commit and push to `<branch>` through the `andboson:pr` skill (Skill tool; plain `git` only if it's refused). Then go back to step 1.
-> Stop after 3 fix attempts and report what still fails, what you tried, and your best guess at the cause. Also stop and report when a failure isn't the code's fault (flaky infrastructure, missing secrets, runner outage) or when fixing it needs a decision.
-> Never: edit `.github/` or CI config, skip, delete or weaken a test or lint rule, force-push, push to another branch, convert the PR to draft, merge.
+> Verify PR #M for issue #N on branch `<branch>`. Read only the issue's agent brief (`<flow-scripts>/issue.sh N`, the comment headed "Agent Brief": AC and out of scope) and the PR diff (`gh pr diff M`); never the build's chat or notes. Check out `<branch>` and pull it. Set a status with `gh api -X POST "repos/{owner}/{repo}/statuses/<sha>" -f context=flow/review -f state=<state> -f description="<why, ≤ 140 chars>"`, where `<sha>` is `git rev-parse HEAD` of the branch you pushed or reviewed (GitHub's PR head can lag a fresh push).
+> 1. Set `flow/review` to `pending` on the head.
+> 2. Review the diff against the brief: every AC met and tested, nothing outside out of scope, plus bugs. Call the Skill tool with `andboson:go-review` for Go, `code-review` otherwise.
+> 3. Fix the findings on the branch, run the tests they touch, then commit and push through the `andboson:pr` skill (Skill tool; plain `git` only if it's refused). Append every finding to the PR body's `## Review findings` section, one bullet each: `severity · independent review: description · fixed` or `severity · independent review: description · not fixed: reason`; nothing found → the line `Independent review: None.` (no bullet, like `None.`). Keep the section's other bullets.
+> 4. Set `flow/review` on the head you pushed (or the head you reviewed, when you pushed nothing): `success` when every finding is fixed; `failure` when one is left unfixed or needs a decision, with the description saying which. On `failure`, stop and report.
+> 5. Watch CI: `gh pr checks M --watch` (blocks until every check finishes). All passed → stop and report success: the checks and their results. A check failed → read why (`gh run view <run-id> --log-failed`), fix the root cause, run the failing check locally if you can, commit and push as in step 3. A push moves the head and leaves it without `flow/review`: review your own fix's diff as in step 2, then set `flow/review` on the new head as in step 4, and go back to the start of this step.
+> Stop after 3 pushes in all, review fixes and CI fixes together, and report what still fails, what you tried, and your best guess at the cause. Also stop and report when a failure isn't the code's fault (flaky infrastructure, missing secrets, runner outage) or when fixing it needs a decision.
+> Never: edit `.github/` or CI config, skip, delete or weaken a test or lint rule, force-push, push to another branch, convert the PR to draft, merge, set `flow/review` to `success` on a head whose diff you haven't reviewed.
 
-Only one watcher per PR. While it runs, don't push to that branch yourself. When it reports, relay the result to the user in one or two lines: green (the issue is now `awaiting-merge`: route it), or what's still failing after its attempts.
+Only one verify agent per PR. While it runs, don't push to that branch yourself. Any push after its `success` leaves the new head without one, so the PR is back in `verifying` until a verify agent reviews it again. When it reports, relay the result in one or two lines: reviewed and green (the issue is now `awaiting-merge`: route it), the findings it left for a decision, or what's still failing after its attempts.
 
 ## Running a step
 
 - **Skill**: invoke it with the Skill tool and the issue as argument. When it finishes, the loop goes on: don't end the turn or tell the human what to type; go straight back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop routing; the loop resumes at their next `/flow`.
-- **Build**: runs in a fresh agent, so triage and shaping chat stays out of it (rule zero: the brief is all it needs). Call the Agent tool (`general-purpose`, foreground) with the working directory and this brief:
-  > Call the Skill tool with `flow:implement` and `#N`. You run as the flow's subagent: never ask the human; when something blocks you or you're looping, follow the skill's "Blocked" section. Don't start a CI watcher. Report: branch, PR number, each acceptance criterion with the test that covers it, and anything left undone.
+- **Build**: runs in a fresh agent, so triage and shaping chat stays out of it (rule zero: the brief is all it needs). A verify agent this session started still running shares this checkout: say so, don't build, and end the turn; route again when it reports. Call the Agent tool (`general-purpose`, foreground) with the working directory and this brief:
+  > Call the Skill tool with `flow:implement` and `#N`. You run as the flow's subagent: never ask the human; when something blocks you or you're looping, follow the skill's "Blocked" section. Don't start a verify agent. Report: branch, PR number, each acceptance criterion with the test that covers it, and anything left undone.
 
-  When it returns, relay the report in a few lines. A PR was opened → start the [CI watcher](#ci-watcher) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1.
+  When it returns, relay the report in a few lines. A PR was opened or updated → start the [verify agent](#verify-agent) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1.
 - **Routine command** (see [authorization](#authorization)): run it.
 - **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs: merge only on their pick of "Merge PR #M" ([quick merge](#quick-merge)), never on your own.
 - **Blocked**: show the question for the person it waits on, and stop.
@@ -151,8 +154,8 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 | `blocked` | waiting on a person's answer; the label wins over a branch or PR | answer arrives → `shaping` (revise the brief, then Resume on the existing branch) | To Refine + `needs-info` |
 | `ready` | agent brief approved | an agent picks it up | Todo |
 | `building` | branch, no PR yet | PR opened, ready for review | In Progress |
-| `verifying` | open PR whose CI isn't green yet, has changes requested, or was turned back into a draft; agent fixing | CI green, review clean, AC in PR body | To Review |
-| `awaiting-merge` | open PR, not a draft, CI green, no changes requested | **human** merges | To Review |
+| `verifying` | open PR whose CI isn't green yet, whose current head has no `flow/review` = `success`, has changes requested, or was turned back into a draft; agent fixing | CI green, `flow/review` = `success` on the current head, AC in PR body | To Review |
+| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges | To Review |
 | `done` | merged | — | Done |
 | `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
 
@@ -179,7 +182,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 | Shape | [shaping](#shaping): questions with suggested answers, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary/ADR updates, brief | `ready` after the human approves |
 | Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
 | Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, PR ready for review | `verifying` |
-| Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, CI green | `awaiting-merge` |
+| Verify | the [verify agent](#verify-agent): `andboson:go-review` (Go) or `code-review`, then the CI loop | findings fixed and pushed, `flow/review` = `success` on the head, CI green | `awaiting-merge` |
 | Ship | the human merges | — | `done` |
 | Learn | `flow:retro` (user-invoked), weekly | issues proposing lint rules, tests, CLAUDE.md lines from repeated findings and blockers | — |
 
@@ -201,7 +204,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 ## Authorization
 
-Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark a draft PR ready once the `verifying` exit passes.
+Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 

@@ -9,7 +9,7 @@ disable-model-invocation: true
 Turns problems that came up twice into one fix each, proposed as issues. [The flow](../flow/SKILL.md#the-flow) defines the states and the board. The retro is read-only on the repo: it opens issues and nothing else. It never edits code, lint config or `CLAUDE.md`, never comments, labels or moves cards.
 
 1. **Evidence.** Run `../flow/scripts/retro.sh [DAYS]` (relative to this skill's directory; DAYS is the argument, default 7). It prints, for the window:
-   - `finding`: each merged PR's `## Review findings` bullets (`severity · description · fixed|not fixed: reason`), written by `flow:implement`;
+   - `finding`: each merged PR's `## Review findings` bullets (`severity · description · fixed|not fixed: reason`), written by `flow:implement` and by the verify agent, whose descriptions start `independent review:`;
    - `blocked`: comments on issues headed `Blocked:`;
    - `review`: human review comments and reviews on those merged PRs;
    - `not recorded`: merged PRs without a findings section. Mention how many, but they are no evidence.

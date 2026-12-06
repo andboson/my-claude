@@ -31,7 +31,9 @@ jq -n '[
   {number: 7, url: "u/pull/7", title: "feat: a", body: "## Why?\nx\n\n## Review findings\n\n- high · nil map write · fixed\n- low · stale comment · not fixed: out of scope\n\n## Merge Danger\nlow"},
   {number: 8, url: "u/pull/8", title: "fix: b", body: "## Review findings\nNone.\n\n🤖 Generated with Claude Code"},
   {number: 10, url: "u/pull/10", title: "fix: d", body: "## Review findings\r\n- medium · crlf body · fixed\r\n"},
-  {number: 9, url: "u/pull/9", title: "fix: c", body: "no section here"}
+  {number: 9, url: "u/pull/9", title: "fix: c", body: "no section here"},
+  {number: 11, url: "u/pull/11", title: "feat: e", body: "## Review findings\n- high · race on map · fixed\n- medium · independent review: missing nil check · fixed\n\n## Merge Danger\nlow"},
+  {number: 12, url: "u/pull/12", title: "feat: f", body: "## Review findings\n- low · typo · fixed\nIndependent review: None.\n"}
 ]' >"$tmp/prs.json"
 jq -n --arg old "$old" --arg new "$new" '[
   {html_url: "u/issues/3#c1", created_at: $new, body: "Blocked: go test times out on CI"},
@@ -67,6 +69,14 @@ lacks "PR #8"          # None. is a clean review, footer and all
 lacks "Generated with"
 has "- medium · crlf body · fixed"
 has "not recorded: PR #9"
+# build and independent-review findings in one section, the source kept on each bullet
+has "finding · PR #11 · u/pull/11"
+has "- high · race on map · fixed"
+has "- medium · independent review: missing nil check · fixed"
+has "- low · typo · fixed"
+lacks "not recorded: PR #11"
+lacks "not recorded: PR #12"
+lacks "Independent review: None."   # a clean independent review is no finding
 has "blocked · u/issues/3#c1"
 has "go test times out on CI"
 has "no access to the board"   # heading after a banner line

@@ -24,7 +24,8 @@ mkdir -p .github/workflows
 printf 'on:\n  pull_request:\n  push:\n    branches: [main]\njobs: {}\n' >.github/workflows/ci.yml
 git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
 
-green='[{"name":"test","conclusion":"SUCCESS"},{"context":"ext","state":"SUCCESS"}]'
+rev='{"context":"flow/review","state":"SUCCESS"}'
+green='[{"name":"test","conclusion":"SUCCESS"},{"context":"ext","state":"SUCCESS"},'"$rev"']'
 pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count, draft, review, checks
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
@@ -49,8 +50,17 @@ review=CHANGES_REQUESTED pr 10 src/a.go;         expect "needs review" "no chang
 checks='[{"name":"test","conclusion":"FAILURE"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
 checks='[{"name":"test","status":"IN_PROGRESS","conclusion":""}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
 checks='[{"context":"ext","state":"PENDING"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: ext)"
-checks='[{"name":"lint","conclusion":"SKIPPED"}]' pr 10 src/a.go; expect "quick merge"
+checks='[{"name":"lint","conclusion":"SKIPPED"},'"$rev"']' pr 10 src/a.go; expect "quick merge"
 checks='[]' pr 10 src/a.go;                      expect "needs review" "CI green (not green: no checks reported)"
+# flow/review is the independent review's own item, not CI
+checks="[$rev]" pr 10 src/a.go;                  expect "needs review" "CI green (not green: no checks reported)"
+checks='[{"name":"test","conclusion":"SUCCESS"}]' pr 10 src/a.go; expect "needs review" "flow/review success on head (missing)"
+checks='[{"name":"test","conclusion":"SUCCESS"},{"context":"flow/review","state":"PENDING"}]' pr 10 src/a.go
+expect "needs review" "flow/review success on head (pending)"
+checks='[{"name":"test","conclusion":"SUCCESS"},{"context":"flow/review","state":"FAILURE"}]' pr 10 src/a.go
+expect "needs review" "flow/review success on head (failure)"
+out=$("$script" 7); grep -q '^pass CI green$' <<<"$out" || { echo "FAIL a failed review counted as red CI:"; echo "$out"; fail=1; }
+pr 10 src/a.go; out=$("$script" 7); grep -qx 'pass flow/review success on head' <<<"$out" || { echo "FAIL no review pass line:"; echo "$out"; fail=1; }
 pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
@@ -91,6 +101,10 @@ rm "$tmp/reject"
 # --merge refuses a PR that no longer passes
 rm -f "$tmp/merged"; pr 300 src/a.go
 if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged a needs-review PR"; fail=1; fi
+
+# --merge refuses a PR whose head has no flow/review success
+rm -f "$tmp/merged"; checks='[{"name":"test","conclusion":"SUCCESS"}]' pr 10 src/a.go
+if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged an unreviewed head"; fail=1; fi
 
 # without --merge it never merges
 rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null
