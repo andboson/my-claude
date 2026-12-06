@@ -26,7 +26,7 @@ git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
 
 rev='{"context":"flow/review","state":"SUCCESS"}'
 green='[{"name":"test","conclusion":"SUCCESS"},{"context":"ext","state":"SUCCESS"},'"$rev"']'
-pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count, draft, review, checks
+pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges) ; title, PR body, commit body, file count, draft, review, checks
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
@@ -44,7 +44,7 @@ expect() { # expect VERDICT [FAILING-ITEM]
   fi
 }
 
-pr 200 src/a.go;                                 expect "quick merge"
+pr 10 src/a.go;                                  expect "quick merge"
 draft=true pr 10 src/a.go;                       expect "needs review" "not a draft"
 review=CHANGES_REQUESTED pr 10 src/a.go;         expect "needs review" "no changes requested"
 checks='[{"name":"test","conclusion":"FAILURE"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
@@ -61,7 +61,9 @@ checks='[{"name":"test","conclusion":"SUCCESS"},{"context":"flow/review","state"
 expect "needs review" "flow/review success on head (failure)"
 out=$("$script" 7); grep -q '^pass CI green$' <<<"$out" || { echo "FAIL a failed review counted as red CI:"; echo "$out"; fail=1; }
 pr 10 src/a.go; out=$("$script" 7); grep -qx 'pass flow/review success on head' <<<"$out" || { echo "FAIL no review pass line:"; echo "$out"; fail=1; }
-pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
+# size is not blast radius: a big PR passing every other item quick-merges
+pr 1000 src/a.go;                                expect "quick merge"
+grep -q 'changed lines' <<<"$out" && { echo "FAIL size line printed:"; echo "$out"; fail=1; }
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
 pr 10 web/pnpm-lock.yaml;                        expect "needs review" "no dependency manifest"
@@ -76,6 +78,8 @@ printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- **Break
 pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry"
 printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- add quick merge\n' >"$tmp/diff"
 pr 10 CHANGELOG.md;                              expect "quick merge"
+rm "$tmp/diff"  # the stub's gh pr diff now fails, as GitHub does over its size limit
+pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry (diff unreadable)"
 
 
 # --merge picks merge commit, then squash, then rebase, on the checked head
@@ -99,7 +103,7 @@ echo --merge >"$tmp/reject"; rm -f "$tmp/merged"
 rm "$tmp/reject"
 
 # --merge refuses a PR that no longer passes
-rm -f "$tmp/merged"; pr 300 src/a.go
+rm -f "$tmp/merged"; pr 10 go.sum
 if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged a needs-review PR"; fail=1; fi
 
 # --merge refuses a PR whose head has no flow/review success

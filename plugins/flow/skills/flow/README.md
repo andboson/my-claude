@@ -81,7 +81,7 @@ After a PR opens, a background **verify agent** reviews it independently: it rea
 
 ## Gates
 
-Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius that a single revert undoes: ≤ 200 changed lines, no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;
