@@ -61,7 +61,9 @@ checks='[{"name":"test","conclusion":"SUCCESS"},{"context":"flow/review","state"
 expect "needs review" "flow/review success on head (failure)"
 out=$("$script" 7); grep -q '^pass CI green$' <<<"$out" || { echo "FAIL a failed review counted as red CI:"; echo "$out"; fail=1; }
 pr 10 src/a.go; out=$("$script" 7); grep -qx 'pass flow/review success on head' <<<"$out" || { echo "FAIL no review pass line:"; echo "$out"; fail=1; }
-pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
+# size is not blast radius: a big PR passing every other item quick-merges
+pr 1000 src/a.go;                                expect "quick merge"
+grep -q 'changed lines' <<<"$out" && { echo "FAIL size line printed:"; echo "$out"; fail=1; }
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
 pr 10 web/pnpm-lock.yaml;                        expect "needs review" "no dependency manifest"
@@ -99,7 +101,7 @@ echo --merge >"$tmp/reject"; rm -f "$tmp/merged"
 rm "$tmp/reject"
 
 # --merge refuses a PR that no longer passes
-rm -f "$tmp/merged"; pr 300 src/a.go
+rm -f "$tmp/merged"; pr 10 go.sum
 if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged a needs-review PR"; fail=1; fi
 
 # --merge refuses a PR whose head has no flow/review success

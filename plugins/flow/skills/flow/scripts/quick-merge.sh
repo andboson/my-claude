@@ -28,7 +28,7 @@ if [[ ${1:-} == --merge ]]; then
 fi
 
 m=${1:?usage: quick-merge.sh M}
-pr=$(gh pr view "$m" --json additions,deletions,changedFiles,files,title,body,commits,baseRefName,headRefOid,isDraft,reviewDecision,statusCheckRollup)
+pr=$(gh pr view "$m" --json changedFiles,files,title,body,commits,baseRefName,headRefOid,isDraft,reviewDecision,statusCheckRollup)
 files=$(jq -r '.files[].path' <<<"$pr")
 verdict="quick merge"
 # none ITEM REGEX [-i]: passes when no line of stdin matches REGEX
@@ -59,9 +59,6 @@ if [[ $(jq '.changedFiles == (.files | length)' <<<"$pr") != true ]]; then
   echo "fail every changed file listed ($(jq -r '"\(.files | length) of \(.changedFiles)"' <<<"$pr"))"
   verdict="needs review"
 fi
-lines=$(jq '.additions + .deletions' <<<"$pr")
-if ((lines <= 200)); then echo "pass ≤ 200 changed lines ($lines)"
-else echo "fail ≤ 200 changed lines ($lines)"; verdict="needs review"; fi
 none "no CI config changed" \
   '^\.github/|(^|/)(\.gitlab-ci\.yml|\.circleci/|\.travis\.yml|Jenkinsfile|azure-pipelines\.yml|\.buildkite/)' -i <<<"$files"
 none "no dependency manifest or lockfile changed" \

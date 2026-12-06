@@ -84,7 +84,7 @@ Picking it moves no card and posts nothing: say in one line that the session is 
 In `awaiting-merge` only, `scripts/quick-merge.sh M` checks the ready PR against three fixed checklists and prints each item pass or fail, then a verdict:
 
 - **Awaiting merge**: not a draft; no changes requested; at least one CI check reported, and every one passed (or skipped), none still running; `flow/review` is `success` on the head (missing, pending or failure fails it).
-- **Small blast radius**: ≤ 200 changed lines; no CI config (`.github/` and the like); no dependency manifest or lockfile; no migration files.
+- **Small blast radius**, judged by what the PR touches, not its size: every changed file listed; no CI config (`.github/` and the like); no dependency manifest or lockfile; no migration files.
 - **Two-way door**, a single revert undoes it: not a breaking change (no `!` type, no `BREAKING CHANGE` footer, no breaking CHANGELOG entry); no data or schema migration; merging triggers no release or tag (no base-branch workflow that a merge can start, on push, pull_request or workflow_run, uses release tooling).
 
 `verdict: quick merge` → "Merge PR #M (Recommended)" is the first choice. `verdict: needs review` → today's choices, and the summary names the failing item. Picking "Merge PR #M" is the human passing the merge gate: run `scripts/quick-merge.sh --merge M`, which re-runs the checks, CI included, on the current head, refuses if any now fails, and merges that head with the first method the repo allows (merge commit, then squash, then rebase; never `--auto`). `scripts/quick-merge.test.sh` tests it. Report the merge and route again; `Closes #N` and the board close the issue and move the card.
