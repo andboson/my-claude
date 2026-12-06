@@ -83,9 +83,9 @@ Then the triage choice becomes a pair: "Clear session, then triage #K (Recommend
 3. Last call of the turn: `clear_session` with `session_id: "self"`.
 
 Fallbacks, each said in one line:
-- start refused (a turn another session or an event started can't start one) → propose it as a card instead (`initiation: "own_initiative"`, same prompt), and still clear;
-- clear refused (pinned, Remote Control, live work) → leave this session as it is; the triage still runs in the new session or card;
-- both refused, or the tools are missing (plain CLI) → end the turn with these two lines for the human to type:
+- start refused → don't clear and don't propose a card: a clear wipes the transcript, the card with it, and nothing would offer #K. The app refuses starts on a turn that another session's report or an event started, which is the usual case after a CI watcher reports. End the turn with `wrap_up`: ask "Clear and triage #K?" with one reply button, "Clear, triage #K". Clicking it starts a turn of the human's own, where the start works: run steps 1–3 then;
+- clear refused (pinned, Remote Control, live work) → leave this session as it is; the triage still runs in the new session;
+- the tools are missing (plain CLI), or the start is refused again on the human's own turn → end the turn with these two lines for the human to type:
 
 ```
 /clear
