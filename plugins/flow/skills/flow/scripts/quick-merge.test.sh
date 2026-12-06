@@ -26,7 +26,7 @@ git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
 
 rev='{"context":"flow/review","state":"SUCCESS"}'
 green='[{"name":"test","conclusion":"SUCCESS"},{"context":"ext","state":"SUCCESS"},'"$rev"']'
-pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count, draft, review, checks
+pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges) ; title, PR body, commit body, file count, draft, review, checks
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
@@ -44,7 +44,7 @@ expect() { # expect VERDICT [FAILING-ITEM]
   fi
 }
 
-pr 200 src/a.go;                                 expect "quick merge"
+pr 10 src/a.go;                                  expect "quick merge"
 draft=true pr 10 src/a.go;                       expect "needs review" "not a draft"
 review=CHANGES_REQUESTED pr 10 src/a.go;         expect "needs review" "no changes requested"
 checks='[{"name":"test","conclusion":"FAILURE"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
