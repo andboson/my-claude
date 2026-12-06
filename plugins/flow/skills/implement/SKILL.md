@@ -21,3 +21,12 @@ The **agent brief** comment on the issue is the contract; the issue body is cont
 Done when every acceptance criterion has a passing test, the full suite and lint are green, and the work is committed, and pushed with a draft PR and a CI watcher running where allowed.
 
 Out-of-scope findings go in the PR body as follow-ups, not into the diff.
+
+## Blocked
+
+Stop and mark the issue blocked when:
+- the brief leaves a question open that a maintainer could answer either way;
+- something outside the diff stops you (missing access, a broken dependency, a failing test you didn't cause);
+- you're looping: 3 failed attempts at the same acceptance criterion or test, or the same error back twice after a fix.
+
+To mark it: push what you have to the branch (no PR), post one issue comment headed `Blocked:` with the question or what failed, what you tried, and the branch and its last commit; add the `needs-info` label; move the card to the To Refine column. Then stop and report the same. Never guess past a blocker, and never ask the human directly when `/flow` started you.
