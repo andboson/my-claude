@@ -24,10 +24,14 @@ mkdir -p .github/workflows
 printf 'on:\n  pull_request:\n  push:\n    branches: [main]\njobs: {}\n' >.github/workflows/ci.yml
 git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
 
-pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count from $title $prbody $body $changed
+green='[{"name":"test","conclusion":"SUCCESS"},{"context":"ext","state":"SUCCESS"}]'
+pr() { # pr ADDITIONS FILES... ; title, PR body, commit body, file count, draft, review, checks
+  # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
-    --argjson c "${changed:-$(($# - 1))}" \
+    --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
+    --argjson k "${checks:-$green}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k,
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
       commits: [{messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
@@ -40,6 +44,12 @@ expect() { # expect VERDICT [FAILING-ITEM]
 }
 
 pr 200 src/a.go;                                 expect "quick merge"
+draft=true pr 10 src/a.go;                       expect "needs review" "not a draft"
+review=CHANGES_REQUESTED pr 10 src/a.go;         expect "needs review" "no changes requested"
+checks='[{"name":"test","conclusion":"FAILURE"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
+checks='[{"name":"test","status":"IN_PROGRESS","conclusion":""}]' pr 10 src/a.go; expect "needs review" "CI green (not green: test)"
+checks='[{"context":"ext","state":"PENDING"}]' pr 10 src/a.go; expect "needs review" "CI green (not green: ext)"
+checks='[{"name":"lint","conclusion":"SKIPPED"}]' pr 10 src/a.go; expect "quick merge"
 pr 201 src/a.go;                                 expect "needs review" "≤ 200 changed lines (201)"
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
@@ -88,6 +98,10 @@ rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null
 printf 'on:\n  push:\n    branches: [main]\njobs:\n  r:\n    steps:\n      - uses: googleapis/release-please-action@v4\n' >.github/workflows/release.yml
 git add . && git commit -qm release && git update-ref refs/remotes/origin/main HEAD
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/release.yml)"
+git rm -q .github/workflows/release.yml
+printf 'on:\n  pull_request:\n    types: [closed]\njobs:\n  r:\n    steps:\n      - uses: softprops/action-gh-release@v2\n' >.github/workflows/on-merge.yml
+git add . && git commit -qm on-merge && git update-ref refs/remotes/origin/main HEAD
+pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/on-merge.yml)"
 git update-ref -d refs/remotes/origin/main
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (origin/main not found)"
 
