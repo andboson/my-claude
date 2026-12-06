@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks whether ready PR M qualifies for a quick merge: awaiting merge (not a
-# draft, no changes requested, CI green), a small blast radius and a two-way
-# door. Prints one "pass|fail <item>" line per checklist item, then
-# the head commit checked, and "verdict: quick merge" or "verdict: needs review".
+# draft, no changes requested, CI green, flow/review success on the head), a
+# small blast radius and a two-way door. Prints one "pass|fail <item>" line per
+# checklist item, then the head commit checked, and "verdict: quick merge" or "verdict: needs review".
 # Exits 0 either way.
 # With --merge, re-runs the checks and, only on a quick-merge verdict, merges the
 # checked head by the first method the repo allows that GitHub accepts: merge
@@ -41,11 +41,17 @@ echo "Awaiting merge"
 none "not a draft" '^true$' <<<"$(jq .isDraft <<<"$pr")"
 none "no changes requested" '^CHANGES_REQUESTED$' <<<"$(jq -r '.reviewDecision // ""' <<<"$pr")"
 # a check run carries conclusion ("" while running), a status context carries state
-red=$(jq -r '[.statusCheckRollup[]? | select((if (.conclusion // "") != "" then .conclusion else .state // "PENDING" end)
-  | IN("SUCCESS", "NEUTRAL", "SKIPPED") | not) | .name // .context] | join(", ")' <<<"$pr")
+# flow/review is the verify agent's status, checked on its own below, not CI
+ci=$(jq '[.statusCheckRollup[]? | select(.context != "flow/review")]' <<<"$pr")
+red=$(jq -r '[.[] | select((if (.conclusion // "") != "" then .conclusion else .state // "PENDING" end)
+  | IN("SUCCESS", "NEUTRAL", "SKIPPED") | not) | .name // .context] | join(", ")' <<<"$ci")
 # no checks yet (a head pushed seconds ago) is not green
-[[ $(jq '.statusCheckRollup | length' <<<"$pr") -gt 0 ]] || red="no checks reported"
+[[ $(jq length <<<"$ci") -gt 0 ]] || red="no checks reported"
 none "CI green${red:+ (not green: $red)}" . <<<"$red"
+# the rollup is the head's, so a push after the review leaves this missing
+review=$(jq -r '[.statusCheckRollup[]? | select(.context == "flow/review") | .state // "missing" | ascii_downcase][0] // "missing"' <<<"$pr")
+[[ $review == success ]] && review=""
+none "flow/review success on head${review:+ ($review)}" . <<<"$review"
 
 echo "Small blast radius"
 # gh lists at most 100 files; an unlisted one could be CI config or a lockfile

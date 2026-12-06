@@ -13,11 +13,11 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
 | `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, and offers to fix each gap |
-| `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the CI watcher on its PR. Never asks; skips the run while its last build or CI watcher is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it |
+| `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
-After a session has worked on one issue, with none of its agents or CI watchers still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. Where the app can't (plain CLI, a pinned or Remote Control session), type `/clear`.
+After a session has worked on one issue, with none of its agents still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. Where the app can't (plain CLI, a pinned or Remote Control session), type `/clear`.
 
 To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you don't work in, since the build agent switches branches:
 
@@ -25,7 +25,7 @@ To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you d
 /loop 1h /flow:flow pickup
 ```
 
-`/loop` runs only while that session stays open, and the CI watchers it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
+`/loop` runs only while that session stays open, and the verify agents it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 
 Pickup only builds briefs you approved, so both gates stay yours. A blocker ends as `blocked` on the issue, with a `Blocked:` comment for you to answer.
 
@@ -39,7 +39,7 @@ stateDiagram-v2
     shaping --> ready: you approve the brief
     ready --> building: implement
     building --> verifying: PR opened
-    verifying --> awaiting_merge: review clean, CI green
+    verifying --> awaiting_merge: flow/review success, CI green
     awaiting_merge --> done: you merge
     done --> [*]
 ```
@@ -55,8 +55,8 @@ Every state maps to a board column. Where states share a column, a label tells t
 | `blocked` | To Refine | `needs-info` |
 | `ready` | Todo | — |
 | `building` | In Progress | — |
-| `verifying` | To Review | PR open, CI not green yet, changes requested, or a draft |
-| `awaiting-merge` | To Review | PR open, not a draft, CI green |
+| `verifying` | To Review | PR open, CI not green yet, no `flow/review` success on the head, changes requested, or a draft |
+| `awaiting-merge` | To Review | PR open, not a draft, CI green, `flow/review` success on the head |
 | `done` | Done | — |
 | `rejected` | Done | `wontfix`, closed as not planned |
 
@@ -69,7 +69,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
-| Verify | `andboson:go-review` or `code-review`, plus the CI watcher | findings fixed, CI green |
+| Verify | the verify agent: an independent `andboson:go-review` or `code-review`, then the CI loop | findings fixed, `flow/review` success on the head, CI green |
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
@@ -77,17 +77,17 @@ Every PR `flow:implement` opens carries a `Review findings` section: what its re
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
-After a PR opens, a background **CI watcher** agent waits for the checks. It fixes failures, up to 3 attempts, and reports when CI is green or what still fails. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges.
+After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It fixes its findings, adds them to the PR's `Review findings` section, and sets the commit status `flow/review` on the head: `success` when every finding is fixed, `failure` when one needs you. Then it waits for the checks, fixes failures (up to 3 attempts) and reviews each fix it pushes. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md).
 
 ## Gates
 
-Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, no changes requested and a small blast radius that a single revert undoes: ≤ 200 changed lines, no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius that a single revert undoes: ≤ 200 changed lines, no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;
 - pushing the issue's branch;
 - opening a PR ready for review (never a draft) with `Closes #N`;
-- the CI watcher's fixes;
+- the verify agent's fixes and its `flow/review` status;
 - marking a draft PR ready again once review is clean and CI is green.
 
 Branch, commit and PR work goes through `andboson:pr`. Merging, pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
