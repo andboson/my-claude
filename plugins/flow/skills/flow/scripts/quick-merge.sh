@@ -70,8 +70,11 @@ echo "Two-way door"
 none "not a breaking change (title, body, commits)" '^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:' \
   < <(jq -r '.title, .body, .commits[].messageHeadline, .commits[].messageBody' <<<"$pr")
 if grep -qiE '(^|/)CHANGELOG[^/]*$' <<<"$files"; then
-  none "no breaking CHANGELOG entry" '^\+.*breaking' -i < <(gh pr diff "$m" | awk '
-    /^diff --git/ { cl = tolower($0) ~ /changelog/ } cl && /^\+[^+]/')
+  # a diff gh can't read (over GitHub's size limit, say) can't be checked: fail it
+  if d=$(gh pr diff "$m"); then
+    none "no breaking CHANGELOG entry" '^\+.*breaking' -i < <(awk '
+      /^diff --git/ { cl = tolower($0) ~ /changelog/ } cl && /^\+[^+]/' <<<"$d")
+  else echo "fail no breaking CHANGELOG entry (diff unreadable)"; verdict="needs review"; fi
 else echo "pass no breaking CHANGELOG entry"; fi
 none "no data or schema migration" 'migrat|(^|/)schema\.[a-z]+$|\.sql$' -i <<<"$files"
 # ponytail: a base-branch workflow using release tooling counts when a merge can

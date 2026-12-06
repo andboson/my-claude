@@ -78,6 +78,8 @@ printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- **Break
 pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry"
 printf 'diff --git a/CHANGELOG.md b/CHANGELOG.md\n+++ b/CHANGELOG.md\n+- add quick merge\n' >"$tmp/diff"
 pr 10 CHANGELOG.md;                              expect "quick merge"
+rm "$tmp/diff"  # the stub's gh pr diff now fails, as GitHub does over its size limit
+pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry (diff unreadable)"
 
 
 # --merge picks merge commit, then squash, then rebase, on the checked head
