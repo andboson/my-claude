@@ -47,11 +47,11 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop |
 | `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](#shaping) the open questions) · Block on a question → `blocked` · Stop |
 | `shaping`, no brief | [Shape it](#shaping), then write the brief · Block on a question · Stop |
-| `blocked` | Answer arrived → `shaping` and re-triage · Post a reminder to the person · Stop |
-| `ready` | Implement (`flow:implement`) · Back to `shaping` · Stop |
-| `building` | Resume (`flow:implement`) · Stop |
+| `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
+| `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
+| `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body), then mark ready · Re-run review · Back to `building` · Stop. While a [CI watcher](#ci-watcher) runs: say so and end the turn; route again when it reports. |
-| `awaiting-merge` | Next issue: the top `ready` card (`flow:implement`) or, queue empty, the top `new` one (`flow:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. |
+| `awaiting-merge` | Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, the top `new` one (`flow:triage`) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` after merging. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
 A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
@@ -82,8 +82,12 @@ Only one watcher per PR. While it runs, don't push to that branch yourself. When
 ## Running a step
 
 - **Skill**: invoke it with the Skill tool and the issue as argument. When it finishes, the loop goes on: don't end the turn or tell the human what to type; go straight back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop routing; the loop resumes at their next `/flow`.
+- **Build**: runs in a fresh agent, so triage and shaping chat stays out of it (rule zero: the brief is all it needs). Call the Agent tool (`general-purpose`, foreground) with the working directory and this brief:
+  > Call the Skill tool with `flow:implement` and `#N`. You run as the flow's subagent: never ask the human; when something blocks you or you're looping, follow the skill's "Blocked" section. Don't start a CI watcher. Report: branch, PR number, each acceptance criterion with the test that covers it, and anything left undone.
+
+  When it returns, relay the report in a few lines. A PR was opened → start the [CI watcher](#ci-watcher) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove `needs-design` if it's there. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs; never merge.
+- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs; never merge.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer. Each run ends by reporting what changed (card, PR, commit).
@@ -111,7 +115,7 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 |---|---|---|---|
 | `new` | issue exists, untriaged | triage picks lane, or rejects | To Refine |
 | `shaping` | open questions remain | AC written and approved | To Refine + `needs-design` |
-| `blocked` | waiting on a person's answer | answer arrives → `shaping` | To Refine + `needs-info` |
+| `blocked` | waiting on a person's answer; the label wins over a branch or PR | answer arrives → `shaping` (revise the brief, then Resume on the existing branch) | To Refine + `needs-info` |
 | `ready` | agent brief approved | an agent picks it up | Todo |
 | `building` | branch, no PR yet | draft PR opened | In Progress |
 | `verifying` | draft PR; agent reviewing and fixing | review clean, CI green, PR marked ready | To Review (PR draft) |
@@ -141,7 +145,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 | Triage | `flow:triage` | lane, category, brief or notes | `shaping` / `ready` / `blocked` / `rejected` |
 | Shape | [shaping](#shaping): questions with suggested answers, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary/ADR updates, brief | `ready` after the human approves |
 | Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
-| Build | `flow:implement` · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
+| Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, draft PR | `verifying` |
 | Verify | `andboson:go-review` (Go) or `code-review`; the [CI watcher](#ci-watcher) | findings fixed and pushed, PR ready | `awaiting-merge` |
 | Ship | the human merges | — | `done` |
 | Learn | `/retro` (user-invoked), weekly | lint rules, tests, CLAUDE.md lines from repeated findings | — |
@@ -164,7 +168,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 ## Authorization
 
-Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; open a **draft** PR with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark the PR ready once review is clean and CI is green.
+Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a **draft** PR with `Closes #N`; start the [CI watcher](#ci-watcher) and let it push its fixes; push review fixes; mark the PR ready once review is clean and CI is green.
 
 Ask first: merging, pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 
