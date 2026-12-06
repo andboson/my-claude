@@ -6,7 +6,7 @@ My Claude Code mods and skills.
 | --- | --- |
 | [session-mod](mods/session-mod) | Docked pane with live session stats, the branch's pull request and system load |
 | [andboson](plugins/andboson/skills) | Go conventions, a Go code review, comment cleanup, and branches, commits and pull requests |
-| [flow](plugins/flow/skills/flow/README.md) | An issue-to-merge workflow on GitHub: flow, triage, implement and retro |
+| [flow](plugins/flow/skills/flow/README.md) | An issue-to-merge workflow on GitHub: flow, init, triage, implement and retro |
 
 ## Skills
 
@@ -17,6 +17,7 @@ My Claude Code mods and skills.
 | `/andboson:go-review` | Reviews a diff, branch or PR in a forked subagent. Takes a base ref or PR number |
 | `/andboson:pr` | Creates branches, commits and pull requests, and writes PR descriptions |
 | [`/flow:flow`](plugins/flow/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
+| `/flow:init` | Sets a repo up for the flow: audits steering files, architecture doc, glossary and the board, then offers to fix each gap |
 | `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a PR ready for review, keeping the board in step |
 | `/flow:retro` | Turns review findings and blockers that recurred in the last week into proposed fixes; each one you accept becomes an issue. Takes a number of days |
 | `/flow:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |

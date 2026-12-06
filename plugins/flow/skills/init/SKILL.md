@@ -1,0 +1,35 @@
+---
+name: init
+description: Sets a repo up for the flow. Audits it quickly for agent steering files, an architecture doc, a glossary, their staleness, and a GitHub Project board with the flow's Status columns and labels, prints one pass/fail line per check, then offers to fix each gap and writes only what you accept.
+disable-model-invocation: true
+---
+
+# Init
+
+Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every write waits for the human's yes to that one gap; a passing check is never touched. Run the script with its path relative to this skill's directory.
+
+1. **Audit.** Run `../flow/scripts/init.sh`. It is read-only and prints one line per check, `pass|fail <check>: <detail>`; file names match in any case:
+   - `steering`: any of AGENTS.md, CLAUDE.md, llms.md, .cursorrules, .github/copilot-instructions.md;
+   - `architecture`: ARCHITECTURE.md or docs/architecture*;
+   - `glossary`: GLOSSARY.md or GLOSSARY-MAP.md;
+   - `stale <file>`: one per doc found above; fails on paths the doc names that no longer exist (`missing`) and top-level directories it never mentions (`undocumented`; not checked for a glossary or a file that only imports another, like `@AGENTS.md`);
+   - `scope`: `gh` has the `project` scope;
+   - `project`: one GitHub Project (v2) linked to the repo, or the one `board.sh` already cached;
+   - `status`: its `Status` field holds To Refine, Todo, In Progress, To Review, Done;
+   - `labels`: `needs-design`, `needs-info`, `wontfix` exist;
+   - `manual workflows`: the Project's Workflows settings, always printed, never attempted.
+
+   Print the lines as they are. A failing script is a failed init: report its error and stop. No `fail` line → say "All checks pass; nothing to change." and stop.
+2. **Ask.** One question per `fail` line, through the question tool (four per call, the rest in the next call), before any write. The question names the gap; the first option is the fix, marked "(Recommended)", the last is "Skip". "Skip" or no answer writes nothing for that check. A `fail project` line gets its own options instead: run `../flow/scripts/init.sh projects`, offer each listed Project as "Link #N <title>", then "Create new Project '<repo name>'", then "Skip". With several linked Projects, offer just those. Ask about `status` only after the project question is settled, and drop it if the answer creates a Project (create sets the columns).
+3. **Fix** each accepted gap, in this order, and nothing else:
+   - `steering`: scan the repo (README, manifest files, top-level layout, build and test commands) and draft an AGENTS.md: what the repo is, how to build, test and lint it, its layout, conventions you see in the code. Show the draft, and write it only on a second yes.
+   - `architecture`: the same, as ARCHITECTURE.md: the components, what each owns, how they talk, where data lives. Show, then write on yes.
+   - `glossary`: call the Skill tool with `mattpocock-skills:domain-modeling` to create or update GLOSSARY.md.
+   - `stale <file>`: edit the doc: drop or correct each `missing` reference, add a line for each `undocumented` directory. Show the diff, write on yes. For GLOSSARY.md, go through `mattpocock-skills:domain-modeling`.
+   - `scope`: tell the human to run `gh auth refresh -s project` (it opens a browser), then rerun `/flow:init`. Check nothing on the board until it passes.
+   - `project`: `../flow/scripts/init.sh link N` for an existing Project, or `../flow/scripts/init.sh create` for a new one named after the repo, with the five Status columns. Either caches the project, so `board.sh` no longer asks which.
+   - `status`: `../flow/scripts/init.sh options` adds the missing columns, keeping existing ones and their cards.
+   - `labels`: `../flow/scripts/init.sh labels` creates the missing ones and leaves the rest alone.
+4. **Report** what changed, each skipped gap, and the `manual workflows` line as steps for the human: in the Project's Workflows settings, *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
+
+Done when every `fail` line has been put to the human, and each accepted fix is written.
