@@ -16,7 +16,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
-Before triaging a new issue in a session that already worked on another, with none of its agents or CI watchers still running, the flow recommends starting fresh: pick it and the agent starts the triage in a fresh session and clears this one. Where the app can't do that (plain CLI, a pinned or Remote Control session), it gives you two lines to type instead: `/clear` then `/flow #N`.
+After a session has worked on one issue, with none of its agents or CI watchers still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. Where the app can't (plain CLI, a pinned or Remote Control session), type `/clear`.
 
 To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you don't work in, since the build agent switches branches:
 
