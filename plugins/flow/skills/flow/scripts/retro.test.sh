@@ -24,7 +24,7 @@ fail=0
 has() { grep -qF -- "$1" <<<"$out" || { echo "FAIL missing: $1"; fail=1; }; }
 lacks() { ! grep -qF -- "$1" <<<"$out" || { echo "FAIL unexpected: $1"; fail=1; }; }
 
-old=$(jq -nr 'now - 30*86400 | todate')
+old=$(jq -nr 'now - 20*86400 | todate')  # inside 30 days even on a slow run
 new=$(jq -nr 'now - 86400 | todate')
 
 jq -n '[
@@ -33,7 +33,13 @@ jq -n '[
   {number: 10, url: "u/pull/10", title: "fix: d", body: "## Review findings\r\n- medium · crlf body · fixed\r\n"},
   {number: 9, url: "u/pull/9", title: "fix: c", body: "no section here"},
   {number: 11, url: "u/pull/11", title: "feat: e", body: "## Review findings\n- high · race on map · fixed\n- medium · independent review: missing nil check · fixed\n\n## Merge Danger\nlow"},
-  {number: 12, url: "u/pull/12", title: "feat: f", body: "## Review findings\n- low · typo · fixed\nIndependent review: None.\n"}
+  {number: 12, url: "u/pull/12", title: "feat: f", body: "## Review findings\n- low · typo · fixed\nIndependent review: None.\n"},
+  {number: 13, url: "u/pull/13", title: "feat: g", body: "## Review findings\n* important · star bullet · fixed\n  * minor · nested star · fixed\n\n## Merge Danger\nlow"},
+  {number: 14, url: "u/pull/14", title: "feat: h", body: "## Review findings\n+ low · plus bullet · fixed\n"},
+  {number: 15, url: "u/pull/15", title: "feat: i", body: "## Review findings\nIndependent review: None.\n\n🤖 Generated with Claude Code"},
+  {number: 16, url: "u/pull/16", title: "feat: j", body: "## Review findings\n1. high · numbered finding · fixed\n"},
+  {number: 17, url: "u/pull/17", title: "feat: k", body: "## Review findings\n2) high · numbered beside a clean review · fixed\nIndependent review: None.\n"},
+  {number: 18, url: "u/pull/18", title: "feat: l", body: "## Review findings\n-\tlow · tab bullet · fixed\n"}
 ]' >"$tmp/prs.json"
 jq -n --arg old "$old" --arg new "$new" '[
   {html_url: "u/issues/3#c1", created_at: $new, body: "Blocked: go test times out on CI"},
@@ -77,6 +83,21 @@ has "- low · typo · fixed"
 lacks "not recorded: PR #11"
 lacks "not recorded: PR #12"
 lacks "Independent review: None."   # a clean independent review is no finding
+# *, + bullets count; None.-only sections are clean; anything else is unparsed, never dropped
+has "finding · PR #13 · u/pull/13"
+has "* important · star bullet · fixed"
+has "  * minor · nested star · fixed"
+has "finding · PR #14 · u/pull/14"
+has "+ low · plus bullet · fixed"
+lacks "PR #15"
+has "unparsed: PR #16 u/pull/16"
+lacks "numbered finding"
+lacks "unparsed: PR #8"
+lacks "unparsed: PR #12"
+lacks "unparsed: PR #9"
+has "unparsed: PR #17 u/pull/17"
+has "low · tab bullet · fixed"
+lacks "unparsed: PR #18"
 has "blocked · u/issues/3#c1"
 has "go test times out on CI"
 has "no access to the board"   # heading after a banner line
@@ -111,6 +132,9 @@ sed -i 's|^  \*"issues/comments"\*) exit 1 ;;|  *"issues/comments"*) cat "'"$tmp
 echo '[]' >"$tmp/prs.json"; echo '[]' >"$tmp/comments.json"
 out=$("$script")
 has "no evidence in the window"
+# an unparsed PR alone is still something to report
+jq -n '[{number: 16, url: "u/pull/16", body: "## Review findings\n1. high · x · fixed"}]' >"$tmp/prs.json"
+out=$("$script"); has "unparsed: PR #16"; lacks "no evidence in the window"
 
 if "$script" abc >/dev/null 2>&1; then echo "FAIL accepted a non-number"; fail=1; fi
 

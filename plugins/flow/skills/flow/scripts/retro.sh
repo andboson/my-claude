@@ -17,11 +17,18 @@ limit=200
 prs=$(gh pr list --state merged --search "merged:>=$since" --limit "$limit" --json number,url,body)
 (($(jq length <<<"$prs") < limit)) || echo "warning: $limit merged PRs or more; older ones in the window are missing"
 # the section's bullets only: the PR's footer can follow it with no heading in between
-findings='def findings: .body // "" | gsub("\r"; "")
+findings='def section: .body // "" | gsub("\r"; "")
   | capture("(?s)(?:^|\n)## Review findings[ \t]*\n(?<s>.*?)(?=\n## |\\z)").s // null
-  | if . == null then null else [split("\n")[] | select(test("^\\s*- "))] end;'
+  | if . == null then null else split("\n") end;
+  def findings: section | if . == null then null else map(select(test("^\\s*[-*+]\\s"))) end;
+  # a numbered finding is never read; with no bullet and no "None." no finding is read
+  def unparsed: findings as $f | section as $l | $f != null
+    and (($l | any(test("^\\s*[0-9]+[.)]\\s")))
+      or ($f == [] and ($l | any(test("^\\s*(Independent review: )?None\\.\\s*$")) | not)));'
 # PRs merged before implement wrote the section: listed, but not evidence
 jq -r "$findings"'.[] | select(findings == null) | "not recorded: PR #\(.number) \(.url)"' <<<"$prs"
+# findings that exist but can't be read: listed so the PR body gets fixed
+emit "$(jq -r "$findings"'.[] | select(unparsed) | "unparsed: PR #\(.number) \(.url)"' <<<"$prs")"
 emit "$(jq -r "$findings"'.[] | findings as $s | select($s != null and $s != [])
   | "\n## finding · PR #\(.number) · \(.url)\n\($s | join("\n"))"' <<<"$prs")"
 
