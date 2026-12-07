@@ -16,15 +16,19 @@ human='select(.user.type == "User" and .body != "" and (.body | test("^> \\*This
 limit=200
 prs=$(gh pr list --state merged --search "merged:>=$since" --limit "$limit" --json number,url,body)
 (($(jq length <<<"$prs") < limit)) || echo "warning: $limit merged PRs or more; older ones in the window are missing"
-# the section's bullets only: the PR's footer can follow it with no heading in between
-findings='def section: .body // "" | gsub("\r"; "")
-  | capture("(?s)(?:^|\n)## Review findings[ \t]*\n(?<s>.*?)(?=\n## |\\z)").s // null
+# the section's bullets only: the PR's footer can follow it with no heading in between,
+# so it ends at a heading or a --- rule, and fenced code is never a bullet
+findings='def section: .body // "" | gsub("\r"; "") | gsub("(?s)```.*?(```|\\z)"; "")
+  | capture("(?s)(?:^|\n)## Review findings[ \t]*\n(?<s>.*?)(?=\n## |\n[ \t]*(?:[-]{3,}|[*]{3,}|[_]{3,})[ \t]*(?:\n|\\z)|\\z)").s // null
   | if . == null then null else split("\n") end;
   def findings: section | if . == null then null else map(select(test("^\\s*[-*+]\\s"))) end;
-  # a numbered finding is never read; with no bullet and no "None." no finding is read
+  # the first paragraph: the footer follows the section after a blank line
+  def para: (map(test("\\S")) | index(true)) as $i | if $i == null then [] else .[$i:]
+    | .[:(map(test("\\S")) | index(false)) // length] end;
+  # a numbered finding is never read; with no bullet, only "None." lines say no finding
   def unparsed: findings as $f | section as $l | $f != null
-    and (($l | any(test("^\\s*[0-9]+[.)]\\s")))
-      or ($f == [] and ($l | any(test("^\\s*(Independent review: )?None\\.\\s*$")) | not)));'
+    and (($l | any(test("^\\s*[0-9]+[.)]\\s.*·")))
+      or ($f == [] and ($l | para | . == [] or any(test("^\\s*[*_]*(independent review: )?none\\.?[*_]*\\s*$"; "i") | not))));'
 # PRs merged before implement wrote the section: listed, but not evidence
 jq -r "$findings"'.[] | select(findings == null) | "not recorded: PR #\(.number) \(.url)"' <<<"$prs"
 # findings that exist but can't be read: listed so the PR body gets fixed

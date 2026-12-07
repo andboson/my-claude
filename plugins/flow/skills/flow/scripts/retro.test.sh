@@ -39,7 +39,12 @@ jq -n '[
   {number: 15, url: "u/pull/15", title: "feat: i", body: "## Review findings\nIndependent review: None.\n\n🤖 Generated with Claude Code"},
   {number: 16, url: "u/pull/16", title: "feat: j", body: "## Review findings\n1. high · numbered finding · fixed\n"},
   {number: 17, url: "u/pull/17", title: "feat: k", body: "## Review findings\n2) high · numbered beside a clean review · fixed\nIndependent review: None.\n"},
-  {number: 18, url: "u/pull/18", title: "feat: l", body: "## Review findings\n-\tlow · tab bullet · fixed\n"}
+  {number: 18, url: "u/pull/18", title: "feat: l", body: "## Review findings\n-\tlow · tab bullet · fixed\n"},
+  {number: 19, url: "u/pull/19", title: "feat: m", body: "## Review findings\nFound a prose race, fixed.\nIndependent review: None.\n"},
+  {number: 21, url: "u/pull/21", title: "feat: o", body: "## Review findings\n**None.**\n"},
+  {number: 22, url: "u/pull/22", title: "feat: p", body: "## Review findings\nNone.\n\n---\n* footer star\n"},
+  {number: 23, url: "u/pull/23", title: "feat: q", body: "## Review findings\n- low · fenced · fixed\n```diff\n+ added line\n- removed line\n```\n"},
+  {number: 24, url: "u/pull/24", title: "feat: r", body: "## Review findings\nNone.\n\n  1. a footer step\n"}
 ]' >"$tmp/prs.json"
 jq -n --arg old "$old" --arg new "$new" '[
   {html_url: "u/issues/3#c1", created_at: $new, body: "Blocked: go test times out on CI"},
@@ -98,6 +103,15 @@ lacks "unparsed: PR #9"
 has "unparsed: PR #17 u/pull/17"
 has "low · tab bullet · fixed"
 lacks "unparsed: PR #18"
+# prose beside None. is unparsed; footers, rules, fences and None. variants are not findings
+has "unparsed: PR #19 u/pull/19"
+lacks "PR #21"
+lacks "PR #22"
+lacks "footer star"
+has "- low · fenced · fixed"
+lacks "added line"
+lacks "removed line"
+lacks "PR #24"
 has "blocked · u/issues/3#c1"
 has "go test times out on CI"
 has "no access to the board"   # heading after a banner line
