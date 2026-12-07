@@ -13,7 +13,7 @@ Turns problems that came up twice into one fix each, proposed as issues. [The fl
    - `blocked`: comments on issues headed `Blocked:`;
    - `review`: human review comments and reviews on those merged PRs;
    - `not recorded`: merged PRs without a findings section. Mention how many, but they are no evidence;
-   - `unparsed`: merged PRs whose findings section has a numbered finding, or no `-`, `*` or `+` bullet and a first paragraph that is empty or holds anything but `None.` lines. Name each one in the report, with its link, so the maintainer can fix that PR's body; its findings are missing from the evidence.
+   - `unparsed`: merged PRs whose findings section has a numbered finding, or no `-`, `*` or `+` bullet and a first paragraph that is empty or holds anything but `None.` lines. Name each one in the report, with its link, so the maintainer can fix that PR's body; its findings are missing from the evidence. An empty section means the verify agent never ran: say the PR merged without independent review.
 
    A `warning:` line means the window held more PRs than were read: say so, and suggest a shorter window. A failing script is a failed retro: report its error and stop, never "nothing recurred".
 2. **Group.** Put items that describe the same underlying problem together, by judgment, not wording: "nil map write in handler" and "map not initialised before use" are one group. One item belongs to one group. A finding and a review comment on the same PR about the same problem count once.

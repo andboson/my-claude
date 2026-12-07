@@ -73,7 +73,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
-Every PR `flow:implement` opens carries a `Review findings` section: what its review found and what was done, or `None.` `/flow:retro` reads those sections, `Blocked:` comments and human review comments, groups what recurred, and asks you to accept, edit or drop a proposed fix for each. Each accepted one becomes an issue in To Refine; the retro changes nothing else.
+Every PR `flow:implement` opens carries a `Review findings` section: run standalone, what its review found and what was done, or `None.`; started by `/flow`, an empty one the verify agent fills. `/flow:retro` reads those sections, `Blocked:` comments and human review comments, groups what recurred, and asks you to accept, edit or drop a proposed fix for each. Each accepted one becomes an issue in To Refine; the retro changes nothing else.
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
