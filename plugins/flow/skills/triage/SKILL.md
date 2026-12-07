@@ -24,7 +24,7 @@ List untriaged issues (state `new`), then blocked ones with a reply since the la
 
 ## Triage one issue
 
-1. **Context.** Read the issue: body, every comment, labels, prior triage notes (don't re-ask what they resolved). Explore the code in the glossary's terms, respecting ADRs. Two checks, reporting where you looked:
+1. **Context.** Read the issue with `../flow/scripts/issue.sh N`: body, every comment, labels, prior triage notes (don't re-ask what they resolved). Explore the code in the glossary's terms, respecting ADRs. Two checks, reporting where you looked:
    - **redundancy**: is the behavior already built? Search by domain concept, not the issue's wording;
    - **prior rejection**: does anything in `.out-of-scope/` match?
 2. **Verify.** Fetch first; local branches go stale. Reproduce a bug from its steps against `origin/<default branch>`, or confirm an enhancement's "current behavior" in the code. Report: confirmed (with the code path), failed, or not enough detail.
