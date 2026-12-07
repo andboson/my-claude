@@ -11,6 +11,14 @@ for s in "implement Start" "triage Context"; do
   step "$skill" "$name" | grep -qF '`../flow/scripts/issue.sh N`' \
     || { echo "FAIL: $skill's $name step doesn't read the issue with ../flow/scripts/issue.sh N"; fail=1; }
 done
+# #32: as the flow's subagent, implement leaves review to the verify agent; standalone it still reviews
+impl() { grep -m1 "^[0-9]\. \*\*$1\.\*\*" "$skills/implement/SKILL.md"; }
+need() { grep -qF -- "$2" <<<"$(impl "$1")" || { echo "FAIL: implement's $1 step lacks: $2"; fail=1; }; }
+need Review 'Started by `/flow` as its subagent: skip this step'
+need Review '`andboson:go-review`'
+need Review '`code-review`'
+need "Hand over" 'Started by `/flow` as its subagent: the `## Review findings` heading with nothing under it'
+need "Hand over" 'the single line `None.`'
 if bare=$(grep -rn --exclude=skills.test.sh "gh issue view" "$(dirname "$skills")" | grep -v -- '--json'); then
   echo "FAIL: bare gh issue view:"; echo "$bare"; fail=1
 fi

@@ -26,4 +26,4 @@ A commit status is tied to a SHA. Any later push, by anyone, leaves the new head
 
 - A PR whose head has no `flow/review` stays `verifying` even with green CI; `board.sh`'s rollup can't show a missing status, so the router checks it with `quick-merge.sh`.
 - Pushing to a flow PR by hand sends it back to `verifying` until "Re-run review".
-- `flow:implement` keeps its own self-review; both sets of findings land in one `## Review findings` section, the independent ones marked `independent review:`, which `retro.sh` reads unchanged.
+- `flow:implement` runs its own self-review only standalone (#32): started by `/flow`, it leaves the `## Review findings` heading empty and the verify agent's review is the only one, so the same diff isn't reviewed twice. Standalone, both sets of findings land in one section, the independent ones marked `independent review:`, which `retro.sh` reads unchanged; a section still empty at merge shows as `unparsed`, a PR merged without independent review.

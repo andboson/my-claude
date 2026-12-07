@@ -44,7 +44,9 @@ jq -n '[
   {number: 21, url: "u/pull/21", title: "feat: o", body: "## Review findings\n**None.**\n"},
   {number: 22, url: "u/pull/22", title: "feat: p", body: "## Review findings\nNone.\n\n---\n* footer star\n"},
   {number: 23, url: "u/pull/23", title: "feat: q", body: "## Review findings\n- low · fenced · fixed\n```diff\n+ added line\n- removed line\n```\n"},
-  {number: 24, url: "u/pull/24", title: "feat: r", body: "## Review findings\nNone.\n\n  1. a footer step\n"}
+  {number: 24, url: "u/pull/24", title: "feat: r", body: "## Review findings\nNone.\n\n  1. a footer step\n"},
+  {number: 25, url: "u/pull/25", title: "feat: s", body: "## Review findings\n- high · independent review: only the verifier · fixed\n\n## Merge Danger\nlow"},
+  {number: 26, url: "u/pull/26", title: "feat: t", body: "## Review findings\n\n## Merge Danger\nlow"}
 ]' >"$tmp/prs.json"
 jq -n --arg old "$old" --arg new "$new" '[
   {html_url: "u/issues/3#c1", created_at: $new, body: "Blocked: go test times out on CI"},
@@ -112,6 +114,11 @@ has "- low · fenced · fixed"
 lacks "added line"
 lacks "removed line"
 lacks "PR #24"
+# a flow PR's section holds only the verify agent's output (#32); still empty at merge means no independent review
+has "finding · PR #25 · u/pull/25"
+has "- high · independent review: only the verifier · fixed"
+lacks "unparsed: PR #25"
+has "unparsed: PR #26 u/pull/26"
 has "blocked · u/issues/3#c1"
 has "go test times out on CI"
 has "no access to the board"   # heading after a banner line
