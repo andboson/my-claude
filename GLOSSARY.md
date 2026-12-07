@@ -26,7 +26,7 @@ The PR body section listing every problem a review raised, each with its severit
 ## Board
 
 **Board**:
-The GitHub Project whose `Status` column shows each issue's state to people; its column order within a column is the human's priority.
+The GitHub Project whose `Status` column shows each issue's state to people; the order of cards within a column is the human's priority.
 _Avoid_: kanban, backlog
 
 **Card**:
@@ -42,7 +42,7 @@ Where an issue stands in the flow, derived from the issue, its labels and its PR
 _Avoid_: status (that's the board's column), stage
 
 **Stage**:
-A step of work that moves an issue out of a state: triage, shape, build, verify, ship, learn.
+A step of work that moves an issue out of a state: triage, shape, spec (spec lane only), build, verify, ship, learn.
 
 **Ready**:
 The state of an issue whose agent brief the human approved, so an agent may build it.
@@ -67,7 +67,7 @@ _Avoid_: refinement, grooming
 The state of an issue waiting on a person's answer, marked by `needs-info` and a `Blocked:` comment.
 
 **WIP limit**:
-The cap on issues in a state that costs human attention: three in `awaiting-merge`, two in `shaping`.
+The cap on issues in a state that costs human attention (`awaiting-merge`, `shaping`); the flow's skill sets the numbers.
 
 ## Agents and review
 
