@@ -15,8 +15,11 @@ item() { awk -F'\t' -v n="$n" '$1 == n { print $8 }' "$dir/board.tsv" 2>/dev/nul
 it=$(item)
 [[ -n $it ]] || { "$here/board.sh" >/dev/null; it=$(item); }
 if [[ -z $it ]]; then
-  read -r kind state node < <(gh api "repos/$repo/issues/$n" \
-    --jq '[if .pull_request then "pr" else "issue" end, .state, .node_id] | @tsv' 2>/dev/null) || true
+  # only a 404 or 410 means there is no such issue; any other failure is reported as is
+  info=$(gh api "repos/$repo/issues/$n" \
+    --jq '[if .pull_request then "pr" else "issue" end, .state, .node_id] | @tsv' 2>&1) ||
+    { [[ $info == *"HTTP 404"* || $info == *"HTTP 410"* ]] || { echo "#$n: can't look it up: $info"; exit 1; }; info=; }
+  read -r kind state node <<<"$info" || true
   why=
   case ${kind:-}:${state:-} in
     issue:open) ;;

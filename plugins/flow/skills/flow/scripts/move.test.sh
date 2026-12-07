@@ -12,7 +12,8 @@ cat >"$tmp/bin/gh" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "repo view") echo o/r ;;
-  "api repos/o/r/issues/"*) f="$tmp/issues/\${2##*/}.json"; [[ -f \$f ]] || exit 1; jq -r "\${@: -1}" "\$f" ;;
+  "api repos/o/r/issues/"*) n=\${2##*/}; [[ \$n != 500 ]] || { echo "gh: Server Error (HTTP 502)" >&2; exit 1; }
+    f="$tmp/issues/\$n.json"; [[ -f \$f ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; jq -r "\${@: -1}" "\$f" ;;
   "api graphql") { echo -n "add "; tr '\n' ' ' <<<"\$*"; echo; } >>"$tmp/log"; echo NEWITEM ;;
   "project item-edit") echo "edit \$*" >>"$tmp/log" ;;
 esac
@@ -55,6 +56,10 @@ done
 run 8 "To Refine"; { [[ $out == *closed* ]]; } || bad "closed reason"
 run 9 "To Refine"; { [[ $out == *"pull request"* ]]; } || bad "PR reason"
 run 404 "To Refine"; { [[ $out == *"no issue"* ]]; } || bad "missing reason"
+
+# a failed lookup isn't reported as a missing issue
+run 500 "To Refine"
+{ [[ $rc != 0 && $out == *"HTTP 502"* && $out != *"no issue"* && ! -s $tmp/log ]]; } || bad "lookup failure"
 
 # unknown column: unchanged message, nothing added
 run 7 "Nope"
