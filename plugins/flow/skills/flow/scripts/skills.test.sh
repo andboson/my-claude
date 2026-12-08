@@ -3,7 +3,7 @@
 # Run: ./skills.test.sh
 # shellcheck disable=SC2016  # backticks are Markdown
 set -euo pipefail
-skills=$(cd "$(dirname "$0")/../.." && pwd)
+skills=$(cd "$(dirname "$0")/../.." && pwd -P)  # -P: realpath below resolves symlinks too
 fail=0
 step() { grep -m1 "^1\. \*\*$2\.\*\*" "$skills/$1/SKILL.md"; }
 for s in "implement Start" "triage Context"; do
@@ -41,6 +41,7 @@ for f in "$skills"/flow/references/*.md; do
 done
 # #31: every Markdown link into the flow skill resolves to a file and a heading
 repo=$(cd "$skills/../../.." && pwd)
+# ponytail: no -N suffix for repeated headings, ASCII only, ``` fences only; match GitHub fully if a link needs it
 slugs() {  # GitHub heading anchors of a Markdown file, fenced code skipped
   awk '/^```/ { f = !f; next } !f && /^#+ / { sub(/^#+ /, ""); print tolower($0) }' "$1" |
     sed -E 's/[^a-z0-9 _-]//g; s/ /-/g'

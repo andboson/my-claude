@@ -10,22 +10,21 @@ You are a **router**: you read state, keep the board honest, offer the human the
 
 This file is the flow's single source of truth, with the `references/` files it names: [The flow](#the-flow) below defines states, gates and rules for every repo. Repos carry no flow files.
 
-
 ## `/flow #N`
 
 1. **Evidence.** Fetch, then collect by command, not memory:
    - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review;
    - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read so unchanged text isn't read again.
 2. **State.** Derive the state from the evidence alone, using the [states table](#states). The card column is a claim to check, not evidence.
-3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
+3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
-   - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines, review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
-   - in `awaiting-merge`: run `scripts/quick-merge.sh M` and print each checklist line, pass or fail, and its `mode:` line. `mode: automatic` with `verdict: quick merge`: merge it now, without asking, as [quick merge](references/quick-merge.md) sets out, report it and route again;
+   - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup hides a missing `flow/review`), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
+   - in `awaiting-merge`: run `scripts/quick-merge.sh M` and print each checklist line, pass or fail, and its `mode:` line. `mode: automatic` with `verdict: quick merge`: merge it now, without asking, as [quick merge](#quick-merge) sets out, report it and route again;
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the `/clear` fallback of [clear session](references/clear-session.md).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -33,7 +32,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into within a column, which is the order `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
-1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` ([quick merge](references/quick-merge.md)) and list it under **Merged** with its merge commit.
+1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
@@ -57,10 +56,10 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
-| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. Any checklist item fails → no merge choice; the summary names the failing item. |
+| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. Never send the human to `/flow` for a merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
-A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
+A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
 
 ## Clear session
 
@@ -132,7 +131,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 
 ## Gates
 
-Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](references/quick-merge.md) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. A repo whose AGENTS.md or CLAUDE.md holds `flow quick merge: automatic` has given a standing yes for PRs that pass quick merge, and flow merges those without asking; every PR that needs review still waits for the human. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
+Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](#quick-merge) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. A repo whose AGENTS.md or CLAUDE.md holds `flow quick merge: automatic` has given a standing yes for PRs that pass quick merge, and flow merges those without asking; every PR that needs review still waits for the human. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
 
 ## WIP limits
 
@@ -157,6 +156,6 @@ Ask first: merging (the "Merge PR #M" choice is that ask; in automatic mode, a P
 
 A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Read and move it with the scripts next to this file, run from the repo; they need `gh` with the `project` scope.
 
-- **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title. Exit 2 means it found several projects: ask the human which, and write its id where the message says.
+- **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title.
 
 The other scripts, differing column names, the cache and one-time setup: read `references/board.md` when a script errors, the columns differ, or setup or a retro needs it.
