@@ -29,6 +29,13 @@ ref quick-merge.md '`scripts/quick-merge.sh --merge --announce M`'
 ref quick-merge.md 'Merged automatically by flow'
 ref pickup.md '`scripts/quick-merge.sh --merge --announce M`'
 has flow '`/flow` with no issue' '`scripts/quick-merge.sh --merge --announce M`'
+# #37: `/flow init` reaches init through the router where `/flow:init` can't; the link check below skips targets outside flow/, so check the file here
+has flow '`/flow init`' '`:init`'
+has flow '`/flow init`' '](../init/SKILL.md)'
+[[ -f $skills/init/SKILL.md ]] || { echo "FAIL: the /flow init link target init/SKILL.md is missing"; fail=1; }
+grep -qx 'name: init' "$skills/init/SKILL.md" || { echo "FAIL: init's name changed"; fail=1; }
+grep -m1 '^description:' "$skills/init/SKILL.md" | grep -qF '`/flow init`' || { echo "FAIL: init's description lacks: \`/flow init\`"; fail=1; }
+grep -qF '`/flow init`' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: \`/flow init\`"; fail=1; }
 # #31: the router core stays small, keeps rule zero, and names each reference where it's read
 core=$skills/flow/SKILL.md cap=15000
 size=$(wc -c <"$core")  # bytes: never fewer than chars

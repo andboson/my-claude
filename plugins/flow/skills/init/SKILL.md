@@ -1,6 +1,6 @@
 ---
 name: init
-description: Sets a repo up for the flow. Audits it quickly for agent steering files, an architecture doc, a glossary, their staleness, and a GitHub Project board with the flow's Status columns and labels, prints one pass/fail line per check, then offers to fix each gap and writes only what you accept.
+description: Sets a repo up for the flow. Audits it quickly for agent steering files, an architecture doc, a glossary, their staleness, and a GitHub Project board with the flow's Status columns and labels, prints one pass/fail line per check, then offers to fix each gap and writes only what you accept. Where `/flow:init` is unavailable, as in OMP, run it as `/flow init`.
 disable-model-invocation: true
 ---
 
@@ -27,7 +27,7 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `architecture`: the same, as ARCHITECTURE.md: the components, what each owns, how they talk, where data lives. Show, then write on yes.
    - `glossary`: call the Skill tool with `mattpocock-skills:domain-modeling` to create or update GLOSSARY.md.
    - `stale <file>`: edit the doc: drop or correct each `missing` reference, add a line for each `undocumented` directory. Show the diff, write on yes. For GLOSSARY.md, go through `mattpocock-skills:domain-modeling`.
-   - `scope`: tell the human to run `gh auth refresh -s project` (it opens a browser), then rerun `/flow:init`. Check nothing on the board until it passes.
+   - `scope`: tell the human to run `gh auth refresh -s project` (it opens a browser), then rerun init as they started it (`/flow:init` or `/flow init`). Check nothing on the board until it passes.
    - `project`: `../flow/scripts/init.sh link N` for an existing Project, or `../flow/scripts/init.sh create` for a new one named after the repo, with the five Status columns. Either caches the project, so `board.sh` no longer asks which.
    - `status`: `../flow/scripts/init.sh options` adds the missing columns, keeping existing ones and their cards.
    - `labels`: `../flow/scripts/init.sh labels` creates the missing ones and leaves the rest alone.
