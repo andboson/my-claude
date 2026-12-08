@@ -32,11 +32,6 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 fork=$(git merge-base "origin/$base" HEAD) || die "no merge base with origin/$base"
-# the names are read as lines, so one holding a newline can't be told apart: refuse it
-for rev in HEAD "$fork" "origin/$base"; do
-  newlines=$(git ls-tree -r -z --full-tree --name-only "$rev" | tr -dc '\n' | wc -c) || die "cannot list the files on $rev"
-  ((newlines == 0)) || die "a file name holds a newline"
-done
 # -z: git quotes odd names otherwise, and a quoted name matches no filter
 changed=$(git diff -z --no-renames --name-only "$fork" HEAD | tr '\0' '\n') || die "cannot diff against origin/$base"
 # target REV:PATH: the object it leads to, symlinks followed; "none" for a link that
@@ -62,6 +57,12 @@ while IFS= read -r f; do
 done <<<"$links"
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
+
+# the names are read as lines, so one holding a newline can't be told apart: refuse it
+for rev in HEAD "$fork" "origin/$base"; do
+  newlines=$(git ls-tree -r -z --full-tree --name-only "$rev" | tr -dc '\n' | wc -c) || die "cannot list the files on $rev"
+  ((newlines == 0)) || die "a file name holds a newline"
+done
 
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 db=()
