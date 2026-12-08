@@ -59,6 +59,10 @@ ref verify-agent.md '`review: built-in`'
 ref verify-agent.md 'never fall back to the built-in review'
 ref verify-agent.md '`severity · independent review (<name>): description · fixed`'
 ref verify-agent.md 'run the script again'
+# #67: the verify agent also posts each round's findings as a PR comment
+ref verify-agent.md '`gh pr comment M --body-file <file>`'
+ref verify-agent.md 'headed `Independent review of <sha>`'
+ref verify-agent.md 'record and post its findings as in step 3'
 for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
