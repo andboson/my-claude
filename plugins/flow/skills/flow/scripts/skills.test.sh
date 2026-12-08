@@ -150,7 +150,8 @@ brief verify-agent.md | grep -qF 'load it once and reuse its rules on later push
 hints='**Where to start (hints, may be stale):**'
 grep -qF -- "$hints" <<<"$(sed -n '/^## Template/,$p' "$ag")" || { echo "FAIL: the brief template lacks the hints line"; fail=1; }
 grep -qF 'Paths are allowed only in the' <<<"$(sed -n '/^### Durability/,/^### Behavioral/p' "$ag")" || { echo "FAIL: Durability over precision doesn't except the hints line"; fail=1; }
-grep -qF 'leave it out when Verify read no code' <<<"$(sed -n '/^4\. \*\*Apply/,/^Done when/p' "$skills/triage/SKILL.md")" || { echo "FAIL: triage doesn't fill the hints line from Verify"; fail=1; }
+grep -qF 'leave it out when Verify read no code' <<<"$(sed -n '/^### Durability/,/^### Behavioral/p' "$ag")" || { echo "FAIL: the brief guidance doesn't fill the hints line from Verify"; fail=1; }
+grep -qF 'with its **Where to start** line filled from what Verify read' <<<"$(sed -n '/^3\. \*\*Recommend/,/^4\. \*\*Apply/p' "$skills/triage/SKILL.md")" || { echo "FAIL: triage doesn't point to the hints line when writing the brief"; fail=1; }
 for t in "$hints" 'check that each named symbol still lives there' 'search for it by name'; do
   impl Build | grep -qF -- "$t" || { echo "FAIL: implement's Build step lacks: $t"; fail=1; }
 done
