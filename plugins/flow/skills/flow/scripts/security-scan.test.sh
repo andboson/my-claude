@@ -110,10 +110,11 @@ rc=0; out=$(PATH="$tmp/tools" "$here/security-scan.sh" 7) || rc=$?
 check "no trivy" "$rc $out" "0 security scan skipped: trivy not installed"
 
 # the PR can't silence its own findings, inline
-repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:exp:2099-01-01:ignore:DS-TF' '#trivy:ws:default:ignore:DS-WS' 'RUN true trivy:foo:ignore:DS-RUNLINE' 'MISCONF DS-RUNLINE LOW r' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y' 'MISCONF DS-WS LOW w'; commit ignore; run
+repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:exp:2099-01-01:ignore:DS-TF' '#trivy:ws:default:ignore:DS-WS' 'RUN true trivy:foo:ignore:DS-RUNLINE' $'#trivy:x\t:ignore:DS-TAB\xff' $'#trivy:x\xff\t:ignore:DS-TAB' 'MISCONF DS-TAB LOW t' 'MISCONF DS-RUNLINE LOW r' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y' 'MISCONF DS-WS LOW w'; commit ignore; run
 check "inline ignore" "$rc $out" '0 security scan: trivy
 high · DS-NEW in Dockerfile: root
 low · DS-RUNLINE in Dockerfile: r
+low · DS-TAB in Dockerfile: t
 low · DS-TF in Dockerfile: y
 low · DS-WS in Dockerfile: w'
 
@@ -146,6 +147,13 @@ low · DS-SUB in Dockerfile.new: s'
 repo; put 'a"b\c/Dockerfile' 'MISCONF DS-Q HIGH q'; commit quoted; run
 check "quoted path" "$rc $out" '0 security scan: trivy
 high · DS-Q in a"b\c/Dockerfile: q'
+
+# a ":" directory is not git pathspec magic, and a newline in a name is never skipped
+repo; put :/Dockerfile 'MISCONF DS-COLON HIGH c'; commit colon; run
+check "colon directory" "$rc $out" '0 security scan: trivy
+high · DS-COLON in :/Dockerfile: c'
+repo; put $'x\nweb/Dockerfile' 'MISCONF DS-NL HIGH n'; commit newline; run
+check "newline in a name" "$rc $out" $'1 failure: cannot read x\1web/Dockerfile on the PR head'
 
 # only ignore markers are rewritten: an image named trivy stays itself
 repo; put Dockerfile 'MISCONF DS-IMG LOW FROM aquasec/trivy:latest'; commit img; run

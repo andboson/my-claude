@@ -30,8 +30,9 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 fork=$(git merge-base "origin/$base" HEAD) || die "no merge base with origin/$base"
-# -z: git quotes odd names otherwise, and a quoted name matches no filter
-changed=$(git diff -z --no-renames --name-only "$fork" HEAD | tr '\0' '\n') || die "cannot diff against origin/$base"
+# -z: git quotes odd names otherwise, and a quoted name matches no filter. A newline in a
+# name becomes \1, so the name stays one line, is found nowhere and fails the scan
+changed=$(git diff -z --no-renames --name-only "$fork" HEAD | tr '\n\0' '\1\n') || die "cannot diff against origin/$base"
 # target REV:PATH: the object it leads to, symlinks followed; "none" for a link that
 # leads nowhere, "missing" for no such object. git's answer repeats REV in both, so it
 # can't be compared as is
@@ -46,7 +47,7 @@ target() {
   esac
 }
 # a link with a scanned name changes when its target does, though its name is not in the diff
-links=$(git ls-tree -r -z --full-tree HEAD | tr '\0' '\n' | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
+links=$(git ls-tree -r -z --full-tree HEAD | tr '\n\0' '\1\n' | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
 while IFS= read -r f; do
   [[ -n $f ]] || continue
   now=$(target "HEAD:$f") || die "cannot read $f on the PR head"
@@ -63,10 +64,10 @@ scan() {
   local f files mode oid error rc=0 dir=$tmp/$2
   mkdir "$dir"
   # committed files only, and only these: no trivy.yaml or .trivyignore from the PR
-  files=$(git ls-tree -r -z --full-tree --name-only "$1" | tr '\0' '\n' | scanned) || die "cannot list the files on $3"
+  files=$(git ls-tree -r -z --full-tree --name-only "$1" | tr '\n\0' '\1\n' | scanned) || die "cannot list the files on $3"
   while IFS= read -r f; do
     [[ -n $f ]] || continue
-    read -r mode _ oid _ <<<"$(git ls-tree --full-tree "$1" -- "$f")"
+    read -r mode _ oid _ <<<"$(git --literal-pathspecs ls-tree --full-tree "$1" -- "$f")"
     case $mode in
       100*) ;;
       120000)
@@ -80,7 +81,7 @@ scan() {
     esac
     mkdir -p "$dir/$(dirname "$f")"
     # no inline ignores either: on every side, so the sides stay comparable
-    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):([^[:space:]]*ignore)/\1-kept:\2/g' >"$dir/$f" || die "cannot read $f on $3"
+    git cat-file blob "$oid" | LC_ALL=C sed -E 's/(trivy|tfsec):([^ ]*ignore)/\1-kept:\2/g' >"$dir/$f" || die "cannot read $f on $3"
   done <<<"$files"
   (cd "$dir" && trivy fs --scanners vuln,misconfig --misconfig-scanners dockerfile --include-dev-deps \
     --file-patterns 'pip:(?i)requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \
