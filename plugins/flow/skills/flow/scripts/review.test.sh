@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Tests review.sh against a stub gh, a stub review command and a throwaway git repo.
+# Run: ./review.test.sh
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/bin"
+
+cat >"$tmp/bin/gh" <<EOF2
+#!/usr/bin/env bash
+case "\$*" in
+  "pr view 7 --json baseRefName"*) echo main ;;
+  "issue view 5 --json comments"*) jq -r "\${*: -1}" "$tmp/comments.json" ;;
+  *) echo "unexpected gh \$*" >&2; exit 1 ;;
+esac
+EOF2
+# the review command: keeps its prompt and arguments, answers from $tmp/answer
+cat >"$tmp/bin/reviewer" <<EOF2
+#!/usr/bin/env bash
+cat >"$tmp/prompt"
+printf '<%s>' "\$@" >"$tmp/args"
+echo run >>"$tmp/runs"
+cat "$tmp/answer"
+exit "\$(cat "$tmp/rc")"
+EOF2
+chmod +x "$tmp/bin/"*
+export PATH="$tmp/bin:$PATH"
+jq -n '{comments: [{body: "## Agent Brief\nstale AC"}, {body: "## Agent Brief\n- [ ] AC: the widget spins\n**Out of scope:** the gadget"}, {body: "chatter"}]}' >"$tmp/comments.json"
+
+fail=0
+check() { [[ $2 == "$3" ]] || { echo "FAIL $1: got [$2], want [$3]"; fail=1; }; }
+has() { grep -qF -- "$2" "$1" || { echo "FAIL ${1##*/} lacks: $2"; fail=1; }; }
+lacks() { ! grep -qF -- "$2" "$1" || { echo "FAIL ${1##*/} has: $2"; fail=1; }; }
+
+commit() { git add -A; git -c user.name=t -c user.email=t@t commit -qm "$1"; }
+# repo LINE: LINE in AGENTS.md on the base branch, then a PR branch with one change
+repo() {
+  rm -rf "$tmp/origin" "$tmp/repo" "$tmp/prompt" "$tmp/runs"
+  git init -q --bare -b main "$tmp/origin"
+  git clone -q "$tmp/origin" "$tmp/repo" 2>/dev/null; cd "$tmp/repo"; git config core.autocrlf false; git config core.safecrlf false; git checkout -qb main
+  printf '# Repo\r\n\r\n%s\r\n' "$1" >AGENTS.md; commit base; git push -q origin main
+  git checkout -qb feat; echo 'spin the widget' >widget; commit widget
+}
+# answer TEXT [RC]; run: sets out and rc
+answer() { printf '%s' "$1" >"$tmp/answer"; echo "${2:-0}" >"$tmp/rc"; }
+run() { rc=0; out=$("$here/review.sh" 5 7 2>"$tmp/err") || rc=$?; }
+on='flow review command: reviewer -p --tools ""'
+
+# no line on the base branch: built-in, even when the PR branch adds it
+repo 'Mentions `flow review command: reviewer` in prose.'
+echo "$on" >>AGENTS.md; commit "add the line"
+answer 'None.'; run
+check "unset" "$rc $out" "0 review: built-in"
+[[ ! -e $tmp/runs ]] || { echo "FAIL unset ran the command"; fail=1; }
+
+# set: one run, quoted arguments intact, prompt holds the brief, the diff and the format
+repo "$on"
+answer $'Here is my review.\nmajor · the widget never stops\n- **Minor** · typo in `widget`\r\n2. nit · name\nhigh · not a severity\nNone.\n'; run
+check "findings" "$rc $out" '0 review: reviewer
+major · the widget never stops
+minor · typo in `widget`
+nit · name'
+check "runs" "$(wc -l <"$tmp/runs")" 1
+check "args" "$(<"$tmp/args")" '<-p><--tools><>'
+for t in 'AC: the widget spins' 'Out of scope:** the gadget' '+spin the widget' 'blocker, major, minor, nit' 'severity · description' 'None.'; do has "$tmp/prompt" "$t"; done
+lacks "$tmp/prompt" 'stale AC'; lacks "$tmp/prompt" chatter
+
+# the PR diff is the checked-out head's, so a fix just pushed is reviewed; the base moving on is not part of it
+echo 'stop the widget' >>widget; commit fix
+git checkout -q main; echo unrelated >other; commit other; git push -q origin main; git checkout -q feat
+answer $'None.\n'; run
+check "none" "$rc $out" $'0 review: reviewer\nNone.'
+has "$tmp/prompt" '+stop the widget'; lacks "$tmp/prompt" unrelated
+
+# a clean review phrased loosely is still clean, as retro.sh reads it
+for a in None '**None.**' ' none. '; do answer "$a"; run; check "loose [$a]" "$rc $out" $'0 review: reviewer\nNone.'; done
+
+# a colon instead of the dot is still a finding, not a clean review
+answer $'Out of scope:\nNone.\n**major**: crashes\n**Nit:** name\n'; run
+check "colon" "$rc $out" $'0 review: reviewer\nmajor · crashes\nnit · name'
+
+# the user's diff settings don't change what the reviewer reads
+git config diff.external true; git config color.ui always; answer 'None.'; run
+has "$tmp/prompt" '+stop the widget'
+git config --unset diff.external; git config --unset color.ui
+
+# every failure: a reason, exit 1, no findings
+bad() { answer "$2" "${3:-0}"; run; check "$1" "$rc $out" "1 failure: $4"; }
+bad "exit status" 'major · x' 3 'review command reviewer failed (exit 3)'
+bad "empty output" '' 0 'review command reviewer printed nothing'
+bad "early kill" 'None.' 137 'review command reviewer failed (exit 137)'
+bad "unparseable" $'Looks good to me!\n' 0 'review command reviewer printed neither a finding nor None.'
+printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"
+bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
+has "$tmp/limit" ' 600 bash -c reviewer'
+rm "$tmp/bin/timeout"
+
+# env assignments stay out of the published name
+repo 'flow review command: KEY="a b" MODE=x reviewer'
+answer 'None.'; run
+check "env name" "$rc $out" $'0 review: reviewer\nNone.'
+
+# a single-branch clone has no origin/main yet; AGENTS.md may be a symlink
+repo "$on"
+git checkout -q main; git mv AGENTS.md CLAUDE.md; ln -s CLAUDE.md AGENTS.md; commit link; git push -q origin main
+git checkout -q feat; git push -q origin feat
+git config remote.origin.fetch '+refs/heads/feat:refs/remotes/origin/feat'; git update-ref -d refs/remotes/origin/main
+run
+check "single-branch, symlink" "$rc $out" $'0 review: reviewer\nNone.'
+
+# nothing to review, or no brief: never a clean review
+git checkout -q main; answer 'None.'; run
+check "empty diff" "$rc $out" "1 failure: empty diff against origin/main; is the PR branch checked out?"
+git checkout -q feat; echo '{"comments":[]}' >"$tmp/comments.json"; run
+check "no brief" "$rc $out" "1 failure: no agent brief on issue #5"
+git remote set-url origin "$tmp/gone"; run
+check "no base" "$rc $out" "1 failure: cannot fetch the base branch main"
+
+# setting: the one reader of the line, shared with init.sh
+check "setting" "$(printf 'x\r\nflow review command: omp -p\r\n' | "$here/review.sh" setting)" "omp -p"
+
+((fail)) && exit 1
+echo "all review tests passed"

@@ -47,6 +47,15 @@ for t in '`../flow/scripts/quick-merge.sh --merge --announce M`' 'Never with a q
 done
 has flow '`/flow pickup`' '](../pickup/SKILL.md)'
 grep -qF '/loop 1h /flow:pickup' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: /loop 1h /flow:pickup"; fail=1; }
+# #51: an external review command replaces the built-in review, with no fallback, and init offers it
+ref verify-agent.md '`<flow-scripts>/review.sh N M`'
+ref verify-agent.md '`review: built-in`'
+ref verify-agent.md 'never fall back to the built-in review'
+ref verify-agent.md '`severity · independent review (<name>): description · fixed`'
+ref verify-agent.md 'run the script again'
+for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
+  grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
+done
 # #31: the router core stays small, keeps rule zero, and names each reference where it's read
 core=$skills/flow/SKILL.md cap=15000
 size=$(wc -c <"$core")  # bytes: never fewer than chars

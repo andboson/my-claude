@@ -55,6 +55,7 @@ out=$("$here/init.sh")
 for c in steering architecture glossary scope project status labels; do has "fail $c"; done
 lacks "pass s"; lacks "pass a"; lacks "pass g"; lacks "pass p"; lacks "pass l"
 has "pass quick merge: suggest"
+has "pass review: built-in"
 has "manual workflows: Item added"
 [[ -z $(writes) ]] || { echo "FAIL check wrote: $(writes)"; fail=1; }
 
@@ -71,6 +72,12 @@ for f in AGENTS.md CLAUDE.md; do
 done
 setup; echo 'src/, and `flow quick merge: automatic`' >AGENTS.md
 out=$("$here/init.sh"); has "pass quick merge: suggest"
+
+# review: the command from AGENTS.md's setting line, else built-in
+setup; printf 'src/\r\nflow review command: claude -p --model opus --tools ""\r\n' >AGENTS.md
+out=$("$here/init.sh"); has 'pass review: claude -p --model opus --tools ""'
+setup; echo 'src/, and `flow review command: omp -p`' >AGENTS.md; echo 'flow review command: omp -p' >CLAUDE.md
+out=$("$here/init.sh"); has "pass review: built-in"
 
 # architecture: ARCHITECTURE.md or docs/architecture*; glossary: GLOSSARY.md
 setup; mkdir docs; echo src >docs/architecture-overview.md; echo src >GLOSSARY.md

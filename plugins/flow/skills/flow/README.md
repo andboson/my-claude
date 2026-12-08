@@ -12,7 +12,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | --- | --- |
 | `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
-| `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, and offers to fix each gap |
+| `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
 | `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
 | `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
@@ -78,7 +78,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
-| Verify | the verify agent: an independent `andboson:go-review` or `code-review`, then the CI loop | findings fixed, `flow/review` success on the head, CI green |
+| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the CI loop | findings fixed, `flow/review` success on the head, CI green |
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
@@ -87,6 +87,16 @@ Every PR `flow:implement` opens carries a `Review findings` section: run standal
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
 After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It fixes its findings, adds them to the PR's `Review findings` section, and sets the commit status `flow/review` on the head: `success` when every finding is fixed, `failure` when one needs you. Then it waits for the checks, fixes failures (up to 3 attempts) and reviews each fix it pushes. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md).
+
+### External review command
+
+To have another model or agent do the independent review, put a line like this in the repo's AGENTS.md (`/flow:init` offers to):
+
+```
+flow review command: claude -p --model opus --tools ""
+```
+
+Any CLI that reads a prompt on stdin and prints findings on stdout works. It replaces the built-in review (for Go, that includes go-review's mutation probe); the verify agent still fixes the findings and runs the CI loop. It counts only once on the PR's base branch, has 10 minutes, and a failure sets `flow/review` to `failure`. The verify agent runs it on your machine, in your checkout, so treat a change to that line like a change to a script. See [ADR 0003](../../../../docs/adr/0003-flow-external-review-command.md).
 
 ## Gates
 
@@ -119,6 +129,7 @@ Priority is the order of cards within each column, as you drag them on the board
 | `issue.sh N [SINCE]` | Issue body and comments, cached until the issue's `updatedAt` changes |
 | `move.sh N "Column"` | Moves a card in one call |
 | `init.sh [projects\|link N\|create\|options\|labels]` | `/flow:init`'s audit, read-only; with an argument, fixes one board gap |
+| `review.sh N M` | The verify agent's external review: runs the repo's review command on the brief and the diff, prints its findings; `review: built-in` when none is set |
 | `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
 
 The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.

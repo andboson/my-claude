@@ -123,6 +123,11 @@ check() {
   if grep -qxF 'flow quick merge: automatic' <<<"$settings"; then echo "pass quick merge: automatic"
   else echo "pass quick merge: suggest"; fi
 
+  # read by review.sh, from AGENTS.md only; informational, so always pass
+  local review=''
+  if [[ -f $root/AGENTS.md ]]; then review=$("$here/review.sh" setting <"$root/AGENTS.md"); fi
+  echo "pass review: ${review:-built-in}"
+
   echo "manual workflows: Item added → To Refine; Auto-add for $repo issues; Pull request linked to issue → To Review; Item closed → Done (Project → Workflows, UI only)"
 }
 
