@@ -7,4 +7,4 @@
 
 Every shaping question goes through the question tool, overriding grilling's text format: up to four questions per call (a bigger frontier takes several calls), two to four options each. Every question has a suggested answer: the first option, labelled "<answer> (Recommended)", with its reason in the option's description, so accepting it is one keypress; the alternatives follow, each with its trade-off. No question goes out without one; when you truly can't pick, say why in the question.
 
-Done when no question is open. Then write or revise the brief (read [AGENT-BRIEF.md](../../triage/AGENT-BRIEF.md) first, unless this session already has) and offer the brief gate.
+Done when no question is open. Then write or revise the brief (read [AGENT-BRIEF.md](../../triage/AGENT-BRIEF.md) first, unless this session already has) and offer the brief gate. Its **Where to start** line follows the exception there.
