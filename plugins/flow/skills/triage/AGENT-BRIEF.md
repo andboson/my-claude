@@ -12,7 +12,7 @@ The issue may sit in `ready` for days or weeks while the codebase changes. Write
 
 - **Do** describe interfaces, types and behavioral contracts, naming the types, function signatures or config shapes to look for or change.
 - **Don't** reference file paths or line numbers, or assume the current structure will stay.
-- **Exception:** Paths are allowed only in the optional **Where to start** line, labelled as possibly stale. It names symbols and the file each lives in today, never line numbers. Fill it from the code triage's Verify step read; leave it out when Verify read no code.
+- **Exception:** Paths are allowed only in the optional **Where to start** line, labelled as possibly stale. It names symbols and the file each lives in today, never line numbers. Fill it from the code triage's Verify step read; leave it out when Verify read no code. A revised brief keeps the line it already has.
 
 ### Behavioral, not procedural
 
