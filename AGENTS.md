@@ -49,7 +49,7 @@ After editing a plugin that is installed from this clone, run `/reload-plugins`.
   - Start with `#!/usr/bin/env bash` and `set -euo pipefail`, then a header comment giving purpose and usage.
   - Read shared state from `lib.sh` (`$repo`, and `$dir` for the cache in the clone's git dir).
   - Keep scripts shellcheck-clean. Put `# shellcheck disable=…` with a reason where it's needed.
-  - A script you add or change gets a `<name>.test.sh` that stubs `gh` and uses a throwaway repo. `board.sh`, `issue.sh` and `lib.sh` have none yet.
+  - A script you add or change gets a `<name>.test.sh` that stubs `gh` and uses a throwaway repo. `issue.sh` and `lib.sh` have none yet.
 - **Deliberate simplifications** get a `ponytail:` comment naming the limit and how to lift it.
 - **Credits.** Forks of others' skills keep a `CREDITS.md` and `metadata.credits` in the frontmatter.
 - **Design choices** someone could argue get an ADR in `docs/adr/`.

@@ -3,6 +3,7 @@
 Paths like `scripts/…` are relative to the flow skill directory, one level up from this file.
 
 - **CI and review of a PR**: `board.sh`'s CI rollup folds `flow/review` into CI, so a failed review shows there as red CI and a missing one not at all; read both from `scripts/quick-merge.sh M`'s lines.
+- **`scripts/board.sh` last line** `closed: N older than 7 days` counts the issues closed over 7 days ago with their card in Done and no open PR, which it leaves out; any other old closed issue prints in full. Its `board.tsv` cache keeps every item and its item id.
 - **`scripts/board.sh` exit 2** means it found several projects: ask the human which, and write its id where the message says.
 - **`scripts/issue.sh N [SINCE]`**: the issue's body and comments. Pass the `updatedAt` you last read as `SINCE` and it prints only "unchanged" when nothing changed.
 - **`scripts/move.sh N "<column>"`**: moves the card. An open issue of the repo with no card is added to the board first, and it says so; a closed issue, a PR or an unknown number is refused. An unknown column prints the real ones.
@@ -13,7 +14,7 @@ Paths like `scripts/…` are relative to the flow skill directory, one level up 
 
 The scripts keep `andboson-flow/` in the clone's git dir: never committed, shared by its worktrees. It holds the project id, the `Status` field's option ids, the last board and each issue's text keyed by its `updatedAt`.
 
-- The board is always live: `board.sh` costs one call, so run it every time; never route from the cached `board.tsv`.
+- The board is always live: `board.sh` costs one call, so run it every time; never route from an older `board.tsv`. For `/flow #N` with no stdout line, read #N's line from the `board.tsv` that same run just wrote; it has the item id before the title.
 - Issue text is cached exactly: `issue.sh` refetches when the issue's `updatedAt` moved (any edit, comment or label bumps it), so the cache is never stale.
 - CI and review come live from `board.sh` each run. Never cache them: a finishing CI run doesn't change any `updatedAt`.
 - A column `move.sh` can't find makes it refetch the column ids. Any other id error (project deleted or swapped): delete the folder and run `board.sh` again.
