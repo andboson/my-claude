@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # $ in the quoted GraphQL and jq is theirs, not the shell's
 # Prints the repo's board in one GraphQL call, one issue per line in board order
-# (the order cards are dragged into within each column), and caches it.
-# Columns: number state column labels prs issue_updated card_updated item_id title
+# (the order cards are dragged into within each column), and caches every item in board.tsv.
+# Cache columns: number state column labels prs issue_updated card_updated item_id title
+# Stdout drops item_id, shows card_updated only on open issues (- when closed), and folds
+# issues closed over 7 days ago into one trailing `closed: N older than 7 days` line.
 # prs: #PR:draft|ready|merged|closed:<ci rollup>:<review decision>
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -35,7 +37,7 @@ gh api graphql --paginate -F id="$(<"$dir/project")" -f query='
       pageInfo { hasNextPage endCursor }
       nodes { id updatedAt
         status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-        content { ... on Issue { number title state stateReason updatedAt
+        content { ... on Issue { number title state stateReason updatedAt closedAt
           repository { nameWithOwner }
           labels(first: 10) { nodes { name } }
           closedByPullRequestsReferences(first: 3, includeClosedPrs: true) { nodes {
@@ -49,5 +51,11 @@ gh api graphql --paginate -F id="$(<"$dir/project")" -f query='
       ([.content.closedByPullRequestsReferences.nodes[] |
         \"#\(.number):\(if .state == \"OPEN\" then (if .isDraft then \"draft\" else \"ready\" end) else (.state | ascii_downcase) end):\(.commits.nodes[0].commit.statusCheckRollup.state // \"nochecks\" | ascii_downcase):\(.reviewDecision // \"-\" | ascii_downcase)\"]
         | join(\" \") | if . == \"\" then \"-\" else . end),
-      .content.updatedAt, .updatedAt, .id, .content.title ] | @tsv" |
-  tee "$dir/board.tsv"
+      .content.updatedAt, .updatedAt, .id, .content.title,
+      (if .content.closedAt != null and .content.closedAt < (now - 7 * 86400 | todate) then 1 else 0 end) ] | @tsv" |
+  awk -F'\t' -v OFS='\t' -v tsv="$dir/board.tsv" '
+    BEGIN { printf "" >tsv }
+    { print $1, $2, $3, $4, $5, $6, $7, $8, $9 >tsv }
+    $10 == 1 { old++; next }
+    { print $1, $2, $3, $4, $5, $6, ($2 == "OPEN" ? $7 : "-"), $9 }
+    END { if (old) print "closed: " old " older than 7 days" }'

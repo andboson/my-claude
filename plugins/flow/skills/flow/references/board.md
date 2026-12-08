@@ -3,6 +3,7 @@
 Paths like `scripts/…` are relative to the flow skill directory, one level up from this file.
 
 - **CI and review of a PR**: `board.sh`'s CI rollup folds `flow/review` into CI, so a failed review shows there as red CI and a missing one not at all; read both from `scripts/quick-merge.sh M`'s lines.
+- **`scripts/board.sh` last line** `closed: N older than 7 days` counts the issues closed over 7 days ago, which it leaves out. `board.tsv` keeps them, with each card's item id.
 - **`scripts/board.sh` exit 2** means it found several projects: ask the human which, and write its id where the message says.
 - **`scripts/issue.sh N [SINCE]`**: the issue's body and comments. Pass the `updatedAt` you last read as `SINCE` and it prints only "unchanged" when nothing changed.
 - **`scripts/move.sh N "<column>"`**: moves the card. An open issue of the repo with no card is added to the board first, and it says so; a closed issue, a PR or an unknown number is refused. An unknown column prints the real ones.

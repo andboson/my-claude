@@ -160,6 +160,6 @@ Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pick
 
 A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Run from the repo, the scripts next to this file read and move it; they need `gh`'s `project` scope.
 
-- **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title.
+- **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt` (open only), title.
 
 The other scripts, differing column names, the cache and one-time setup: read `references/board.md` when a script errors, the columns differ, or setup or a retro needs it.
