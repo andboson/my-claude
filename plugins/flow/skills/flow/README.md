@@ -81,7 +81,9 @@ After a PR opens, a background **verify agent** reviews it independently: it rea
 
 ## Gates
 
-Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub. `/flow pickup` never merges.
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub.
+
+To skip that pick, put the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md (`/flow:init` offers to). It is your standing yes for PRs that pass quick merge: `/flow` and `/flow pickup` then merge them without asking and comment on each PR with the commit and the command that reverts it. A PR that fails any check still waits for you. Without the line, `/flow pickup` never merges. See [ADR 0002](../../../../docs/adr/0002-flow-automatic-quick-merge.md).
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;
@@ -90,7 +92,7 @@ Installing the plugin authorizes the routine steps, which run without asking:
 - the verify agent's fixes and its `flow/review` status;
 - marking a draft PR ready again once review is clean and CI is green.
 
-Branch, commit and PR work goes through `andboson:pr`. Merging, pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
+Branch, commit and PR work goes through `andboson:pr`. Merging (outside automatic quick merge), pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
 
 WIP limits: at most 3 PRs waiting for your merge, and at most 2 issues in `shaping`.
 

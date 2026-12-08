@@ -49,7 +49,7 @@ The state of an issue whose agent brief the human approved, so an agent may buil
 _Avoid_: "ready for review" (a PR property, not a state)
 
 **Gate**:
-A transition only a human can pass: approving the brief (`shaping` → `ready`) and merging (`awaiting-merge` → `done`).
+A transition only a human can pass: approving the brief (`shaping` → `ready`) and merging (`awaiting-merge` → `done`). A repo in automatic quick-merge mode has passed the merge gate in advance, for PRs that pass quick merge only.
 _Avoid_: checkpoint, approval step
 
 **Definition of ready**:
@@ -86,7 +86,10 @@ The verify agent's review, done without the build's chat. The build's own review
 _Avoid_: "review" on its own when it's unclear which
 
 **Quick merge**:
-The merge of a PR the agent may run on the human's pick, allowed only when the PR is awaiting merge, has a small blast radius and is a two-way door.
+The merge of a PR the agent may run on the human's pick, allowed only when the PR is awaiting merge, has a small blast radius and is a two-way door. In automatic mode the agent runs it without the pick.
+
+**Quick-merge mode**:
+`suggest` (the default: flow offers the merge) or `automatic` (flow merges every PR that passes quick merge and comments on it). Set to `automatic` by the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md; that line is the human's standing yes.
 
 **Blast radius**:
 How much could break before anyone notices, judged by what a PR touches (CI config, dependencies, migrations), not its size.

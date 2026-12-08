@@ -5,7 +5,7 @@ script=$(cd "$(dirname "$0")" && pwd)/quick-merge.sh
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/repo"
 
-# stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges
+# stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges and comments
 cat >"$tmp/bin/gh" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
@@ -13,13 +13,15 @@ case "\$1 \$2" in
   "pr diff") cat "$tmp/diff" ;;
   "repo view") jq -r "\${@: -1}" "$tmp/repo.json" ;;
   "pr merge") grep -qx -- "\$4" "$tmp/reject" 2>/dev/null && exit 1; echo "\$*" >"$tmp/merged" ;;
+  "pr comment") [[ -e "$tmp/nocomment" ]] && exit 1; echo "\$*" >"$tmp/comment" ;;
+  "api --paginate") jq -r "\${@: -1}" "$tmp/commits.json" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH"
 
 cd "$tmp/repo"
-git init -q && git config user.email t@t && git config user.name t
+git init -q && git config user.email t@t && git config user.name t && git config core.autocrlf false
 mkdir -p .github/workflows
 printf 'on:\n  pull_request:\n  push:\n    branches: [main]\njobs: {}\n' >.github/workflows/ci.yml
 git add . && git commit -qm init && git update-ref refs/remotes/origin/main HEAD
@@ -30,11 +32,11 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
-    --argjson k "${checks:-$green}" \
+    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
-      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k,
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"},
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
-      commits: [{messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
+      commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
 fail=0
 expect() { # expect VERDICT [FAILING-ITEM]
@@ -82,14 +84,23 @@ rm "$tmp/diff"  # the stub's gh pr diff now fails, as GitHub does over its size 
 pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry (diff unreadable)"
 
 
-# --merge picks merge commit, then squash, then rebase, on the checked head
-pr 10 src/a.go
-for c in '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true} merge' \
-         '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true} squash' \
-         '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true} rebase'; do
-  echo "${c% *}" >"$tmp/repo.json"; rm -f "$tmp/merged"
-  "$script" --merge 7 >/dev/null
-  [[ $(<"$tmp/merged") == "pr merge 7 --${c##* } --match-head-commit abc123" ]] || { echo "FAIL merge method ${c##* }: $(<"$tmp/merged")"; fail=1; }
+# --merge picks merge commit, then squash, then rebase, on the checked head, and prints
+# the method, the merge commit and the revert command that undoes that method
+ncommits=2 pr 10 src/a.go
+# a rebase drops the PR's merge commits, so its revert skips them
+echo '[{"sha":"c1","parents":[{}]},{"sha":"m1","parents":[{},{}]},{"sha":"c2","parents":[{}]}]' >"$tmp/commits.json"
+for c in '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true}|merge|git revert -m 1 def456' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}|squash|git revert def456' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true}|rebase|git revert def456 def456~1'; do
+  IFS='|' read -r allowed method revert <<<"$c"
+  echo "$allowed" >"$tmp/repo.json"; rm -f "$tmp/merged" "$tmp/comment"
+  out=$("$script" --merge 7)
+  [[ $(<"$tmp/merged") == "pr merge 7 --$method --match-head-commit abc123" ]] || { echo "FAIL merge method $method: $(<"$tmp/merged")"; fail=1; }
+  for l in "method: $method" "merge commit: def456" "revert: $revert"; do
+    grep -qxF "$l" <<<"$out" || { echo "FAIL $method output lacks '$l':"; echo "$out"; fail=1; }
+  done
+  # the human's pick posts no announcement
+  [[ ! -e $tmp/comment ]] || { echo "FAIL --merge commented: $(<"$tmp/comment")"; fail=1; }
 done
 echo '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
 rm -f "$tmp/merged"
@@ -109,6 +120,46 @@ if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merge
 # --merge refuses a PR whose head has no flow/review success
 rm -f "$tmp/merged"; checks='[{"name":"test","conclusion":"SUCCESS"}]' pr 10 src/a.go
 if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged an unreviewed head"; fail=1; fi
+
+# mode: suggest unless AGENTS.md or CLAUDE.md on the base branch holds the exact setting line
+onbase() { git add -A && git commit -qm setting && git update-ref refs/remotes/origin/main HEAD; }
+mode() { # mode MODE CASE
+  out=$("$script" 7); grep -qx "mode: $1" <<<"$out" || { echo "FAIL $2, mode:"; echo "$out"; fail=1; }
+}
+pr 10 src/a.go
+mode suggest "no setting"
+echo 'flow quick merge: automatic' >AGENTS.md
+mode suggest "setting only in the checkout, not on the base branch"
+echo '`flow quick merge: automatic`' >AGENTS.md; onbase
+mode suggest "inexact setting line"
+for f in AGENTS.md CLAUDE.md; do
+  rm -f AGENTS.md CLAUDE.md; printf '# Repo\r\n\r\nflow quick merge: automatic\r\n' >"$f"; onbase
+  mode automatic "setting in $f (CRLF)"
+done
+
+# --merge --announce merges and comments, only in automatic mode
+echo '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
+rm -f "$tmp/merged" "$tmp/comment"
+out=$("$script" --merge --announce 7)
+[[ -e $tmp/merged ]] || { echo "FAIL --announce did not merge:"; echo "$out"; fail=1; }
+[[ $(<"$tmp/comment") == "pr comment 7 --body Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on abc123. Revert: git revert def456." ]] \
+  || { echo "FAIL announcement: $(<"$tmp/comment")"; fail=1; }
+# a failing checklist item: no merge, no comment, even in automatic mode
+rm -f "$tmp/merged" "$tmp/comment"; checks='[{"name":"test","conclusion":"FAILURE"},'"$rev"']' pr 10 src/a.go
+if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged a failing PR"; fail=1; fi
+# the announcement failing doesn't fail a merge that went through
+rm -f "$tmp/merged"; pr 10 src/a.go; touch "$tmp/nocomment"
+out=$("$script" --merge --announce 7) && grep -qx "merge commit: def456" <<<"$out" || { echo "FAIL failed announcement failed the merge:"; echo "$out"; fail=1; }
+rm "$tmp/nocomment"
+# a merge queue takes the PR without a merge commit: no announcement
+rm -f "$tmp/merged" "$tmp/comment"; pr 10 src/a.go; jq '.mergeCommit = null' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+out=$("$script" --merge --announce 7)
+grep -qx 'merge commit: none yet' <<<"$out" && [[ ! -e $tmp/comment ]] || { echo "FAIL queued merge:"; echo "$out"; fail=1; }
+# the flags go before M
+if "$script" --merge 7 --announce 2>/dev/null; then echo "FAIL took --announce after M"; fail=1; fi
+# suggest mode: --announce refuses before merging
+rm -f CLAUDE.md "$tmp/merged" "$tmp/comment"; onbase; pr 10 src/a.go
+if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged in suggest mode"; fail=1; fi
 
 # without --merge it never merges
 rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null

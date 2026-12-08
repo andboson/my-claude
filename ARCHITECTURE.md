@@ -32,10 +32,10 @@ So any stage can start in a fresh session.
 
 ```
 new ──triage──▶ [shaping ──brief approved (human)──▶] ready ──implement──▶ building
-  ──PR opened──▶ verifying ──review + CI green──▶ awaiting-merge ──merge (human)──▶ done
+  ──PR opened──▶ verifying ──review + CI green──▶ awaiting-merge ──merge (human, or automatic quick merge)──▶ done
 ```
 
-That is the happy path. Triage can skip shaping when nothing is open, or send an issue to `blocked` (waiting on a person) or `rejected`. The two gates (approve brief, merge) are human. Everything else is automated.
+That is the happy path. Triage can skip shaping when nothing is open, or send an issue to `blocked` (waiting on a person) or `rejected`. The two gates (approve brief, merge) are human. A repo can give a standing yes to merging PRs that pass quick merge with the line `flow quick merge: automatic` in its AGENTS.md or CLAUDE.md; every other PR still waits for the human ([ADR 0002](docs/adr/0002-flow-automatic-quick-merge.md)). Everything else is automated.
 
 ### Scripts and data
 
@@ -46,7 +46,7 @@ Board and issue reads and card moves go through `plugins/flow/skills/flow/script
 | `board.sh` | reads the whole Project in one paginated GraphQL call, one line per issue in board order (the human's priority), and caches it |
 | `issue.sh N [SINCE]` | prints an issue's body and comments, cached by the issue's `updatedAt` |
 | `move.sh N COLUMN` | sets the card's `Status`, adding a missing card to the Project first |
-| `quick-merge.sh [--merge] M` | prints the quick-merge checklists (awaiting merge, blast radius, two-way door), and merges the PR's current head on request |
+| `quick-merge.sh [--merge [--announce]] M` | prints the quick-merge checklists (awaiting merge, blast radius, two-way door) and the repo's quick-merge mode; merges the PR's current head on request and prints the merge commit and its revert command; `--announce` (automatic mode only) also comments on the PR |
 | `retro.sh [DAYS]` | collects merged PRs' review findings, `Blocked:` comments and human review comments |
 | `init.sh` | audits steering docs and the board setup, and fixes the board gaps on request (the init skill fixes the docs) |
 

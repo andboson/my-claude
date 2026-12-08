@@ -2,26 +2,59 @@
 # Checks whether ready PR M qualifies for a quick merge: awaiting merge (not a
 # draft, no changes requested, CI green, flow/review success on the head), a
 # small blast radius and a two-way door. Prints one "pass|fail <item>" line per
-# checklist item, then the head commit checked, and "verdict: quick merge" or "verdict: needs review".
-# Exits 0 either way.
+# checklist item, then the head commit checked, the repo's quick-merge mode
+# ("mode: automatic" when AGENTS.md or CLAUDE.md at the root of the base branch
+# holds the line "flow quick merge: automatic", else "mode: suggest"), and "verdict: quick merge"
+# or "verdict: needs review". Exits 0 either way.
 # With --merge, re-runs the checks and, only on a quick-merge verdict, merges the
 # checked head by the first method the repo allows that GitHub accepts: merge
-# commit, then squash, then rebase. Run --merge only on the human's pick of
-# "Merge PR #M".
-# Usage: quick-merge.sh M | quick-merge.sh --merge M
+# commit, then squash, then rebase. Then prints the method, the merge commit and
+# the command that reverts it. Run --merge only on the human's pick of "Merge PR #M".
+# With --merge --announce, the automatic merge: refuses unless the mode is
+# automatic, merges as --merge does, then posts the "Merged automatically by flow"
+# comment on the PR.
+# Usage: quick-merge.sh M | quick-merge.sh --merge [--announce] M
 set -euo pipefail
 
 if [[ ${1:-} == --merge ]]; then
-  m=${2:?usage: quick-merge.sh --merge M}
+  announce=""; [[ ${2:-} == --announce ]] && { announce=1; shift; }
+  (($# == 2)) || { echo "usage: quick-merge.sh --merge [--announce] M" >&2; exit 2; }
+  m=$2
   out=$("$0" "$m")
   grep -qx 'verdict: quick merge' <<<"$out" || { printf '%s\nNot merged.\n' "$out"; exit 1; }
+  if [[ -n $announce ]] && ! grep -qx 'mode: automatic' <<<"$out"; then
+    printf '%s\nNot merged: the mode is not automatic.\n' "$out"; exit 1
+  fi
   head=$(sed -n 's/^head: //p' <<<"$out")
   for method in $(gh repo view --json mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed --jq '
     [if .mergeCommitAllowed then "merge" else empty end, if .squashMergeAllowed then "squash" else empty end,
      if .rebaseMergeAllowed then "rebase" else empty end] | join(" ")'); do
     # a ruleset (linear history, say) can refuse a method the repo allows: try the next
     if gh pr merge "$m" "--$method" --match-head-commit "$head"; then
-      echo "#$m merged (--$method)"; exit 0
+      # the merge is done: nothing after this may fail the run
+      sha=$(gh pr view "$m" --json mergeCommit | jq -r '.mergeCommit.oid // ""') || sha=""
+      if [[ -z $sha ]]; then
+        # a merge queue takes the PR without merging it yet: nothing to announce
+        printf '#%s queued, not merged yet (--%s)\nmethod: %s\nmerge commit: none yet\n' "$m" "$method" "$method"; exit 0
+      fi
+      case $method in
+        merge) revert="git revert -m 1 $sha" ;;
+        squash) revert="git revert $sha" ;;
+        # a rebase replays the PR's non-merge commits onto the base, the last one at $sha
+        # ponytail: GitHub lists at most 250 PR commits, and a commit already on the
+        # base is dropped from the replay; either makes this revert miss or overshoot
+        rebase)
+          n=$(gh api --paginate "repos/{owner}/{repo}/pulls/$m/commits?per_page=100" \
+            --jq '.[] | select(.parents | length == 1) | .sha' | wc -l) || n=0
+          revert="git revert $sha"
+          for ((i = 1; i < n; i++)); do revert+=" $sha~$i"; done ;;
+      esac
+      printf '#%s merged (--%s)\nmethod: %s\nmerge commit: %s\nrevert: %s\n' "$m" "$method" "$method" "$sha" "$revert"
+      if [[ -n $announce ]]; then
+        gh pr comment "$m" --body "Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on $head. Revert: $revert." \
+          || echo "warning: the merge announcement was not posted"
+      fi
+      exit 0
     fi
   done
   echo "#$m not merged: no allowed merge method succeeded"; exit 1
@@ -94,4 +127,7 @@ none "merging triggers no release or tag${release:+ (${release//$'\n'/, })}" . <
 fi
 
 echo "head: $(jq -r .headRefOid <<<"$pr")"
+# the setting counts only on the base branch, so a PR can't switch on its own merge
+settings=$(for f in AGENTS.md CLAUDE.md; do git show "origin/$base:$f" 2>/dev/null || true; done | tr -d '\r')
+if grep -qxF 'flow quick merge: automatic' <<<"$settings"; then echo "mode: automatic"; else echo "mode: suggest"; fi
 echo "verdict: $verdict"

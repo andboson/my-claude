@@ -20,7 +20,7 @@ This file is the flow's single source of truth: [The flow](#the-flow) below defi
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
    - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup folds `flow/review` into CI, so a failed review shows there as red CI and a missing one not at all), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
-   - in `awaiting-merge`: run `scripts/quick-merge.sh M` ([quick merge](#quick-merge)) and print each checklist line, pass or fail;
+   - in `awaiting-merge`: run `scripts/quick-merge.sh M` ([quick merge](#quick-merge)) and print each checklist line, pass or fail, and its `mode:` line. `mode: automatic` with `verdict: quick merge`: merge it now, without asking, as [quick merge](#quick-merge) sets out, report it and route again;
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
@@ -32,7 +32,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into within a column, which is the order `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
-1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift.
+1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
@@ -43,15 +43,16 @@ End by asking as in step 7, with the recommended action first and the next two c
 
 Unattended: built to run on a schedule (`/loop 1h /flow:flow pickup`), so it never asks anything. It builds at most one `ready` card per run. Every card it can take has a brief the human already approved, so no gate is skipped.
 
-1. **Guards.** Run `scripts/board.sh`. Skip the run, changing nothing, when any of these holds, and say which:
+1. **Merge.** Run `scripts/board.sh`, then `scripts/quick-merge.sh M` for each PR in `awaiting-merge`. Each whose output reads `mode: automatic` and `verdict: quick merge`: merge it with `scripts/quick-merge.sh --merge --announce M` ([quick merge](#quick-merge)). In `suggest` mode, merge nothing.
+2. **Guards.** Skip the run, changing nothing, when any of these holds, and say which:
    - a build agent or [verify agent](#verify-agent) this session started is still running (they share this checkout);
-   - `awaiting-merge` is at its [WIP limit](#wip-limits), counting only PRs whose `scripts/quick-merge.sh M` passes `flow/review success on head`.
-2. **Stalls.** Nothing of this session is running, yet an issue is `building` with its card unchanged for 2 hours, or the working tree has uncommitted changes: the build that left them died. Mark that issue blocked (the one whose branch is checked out, for a dirty tree), as the implement skill's "Blocked" section sets out, with a `Blocked:` comment saying the build stalled and listing any uncommitted files, which you leave as they are. Then skip the run. A dirty tree on no issue's branch: skip and say so. An issue `building` for less than 2 hours: skip; it may be building elsewhere.
-3. **Pick** the top `ready` card, in board order, whose brief (`scripts/issue.sh N`) chose the small lane; pass over spec-lane cards, which need typed commands. None → skip. Fix its drift as in step 3 of `/flow #N`.
-4. **Build** it as in [running a step](#running-a-step): a fresh agent, then the [verify agent](#verify-agent) on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
-5. **Report** in a few lines: the card taken (or why none), the PR or the blocker, and the verify agent's state. Then end the run.
+   - `awaiting-merge` is at its [WIP limit](#wip-limits), counting only PRs not merged in step 1 whose `scripts/quick-merge.sh M` passes `flow/review success on head`.
+3. **Stalls.** Nothing of this session is running, yet an issue is `building` with its card unchanged for 2 hours, or the working tree has uncommitted changes: the build that left them died. Mark that issue blocked (the one whose branch is checked out, for a dirty tree), as the implement skill's "Blocked" section sets out, with a `Blocked:` comment saying the build stalled and listing any uncommitted files, which you leave as they are. Then skip the run. A dirty tree on no issue's branch: skip and say so. An issue `building` for less than 2 hours: skip; it may be building elsewhere.
+4. **Pick** the top `ready` card, in board order, whose brief (`scripts/issue.sh N`) chose the small lane; pass over spec-lane cards, which need typed commands. None → skip. Fix its drift as in step 3 of `/flow #N`.
+5. **Build** it as in [running a step](#running-a-step): a fresh agent, then the [verify agent](#verify-agent) on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
+6. **Report** in a few lines: each PR merged in step 1 with its merge commit, the card taken (or why none), the PR or the blocker, and the verify agent's state. Then end the run.
 
-Pickup never triages, shapes, approves a brief or merges, and never runs `quick-merge.sh --merge`: the human's `/flow` does those. Its report may say a ready PR qualifies for quick merge.
+Pickup never triages, shapes or approves a brief: the human's `/flow` does those. It merges only in step 1, only in automatic mode, and only a PR whose verdict is `quick merge`; in `suggest` mode its report may say a ready PR qualifies for quick merge.
 
 ## Choices
 
@@ -66,7 +67,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
-| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` for the merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
+| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. The issue needs nothing more from the flow: merging closes it through `Closes #N` and the board's *Item closed* workflow moves the card to Done, so never tell the human to run `/flow` for the merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
 A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
@@ -88,6 +89,8 @@ In `awaiting-merge` only, `scripts/quick-merge.sh M` checks the ready PR against
 - **Two-way door**, a single revert undoes it: not a breaking change (no `!` type, no `BREAKING CHANGE` footer, no breaking CHANGELOG entry, and a diff gh can't read fails it); no data or schema migration; merging triggers no release or tag (no base-branch workflow that a merge can start, on push, pull_request or workflow_run, uses release tooling).
 
 `verdict: quick merge` → "Merge PR #M (Recommended)" is the first choice. `verdict: needs review` → today's choices, and the summary names the failing item. Picking "Merge PR #M" is the human passing the merge gate: run `scripts/quick-merge.sh --merge M`, which re-runs the checks, CI included, on the current head, refuses if any now fails, and merges that head with the first method the repo allows (merge commit, then squash, then rebase; never `--auto`). `scripts/quick-merge.test.sh` tests it. Report the merge and route again; `Closes #N` and the board close the issue and move the card.
+
+**Mode.** The line `flow quick merge: automatic`, alone on its line in AGENTS.md or CLAUDE.md at the root of the PR's base branch, sets `mode: automatic`; a line only in the checkout or in the PR itself doesn't count; `/flow:init` offers to write it. Without it the mode is `suggest`: everything above. `scripts/quick-merge.sh M` prints the mode. With `mode: automatic` and `verdict: quick merge`, the line is the human's standing yes: run `scripts/quick-merge.sh --merge --announce M` without asking, in `/flow #N`, `/flow` with no issue and [pickup](#flow-pickup). It merges as `--merge` does, refuses unless the mode is automatic, then comments on the PR `Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on <head sha>. Revert: <revert command>.`, the revert matching the method used. Report the PR and the `merge commit:` it prints. A `needs review` verdict still waits for the human, and a merge the human picks posts no comment.
 
 ## Shaping
 
@@ -123,7 +126,7 @@ Only one verify agent per PR. While it runs, don't push to that branch yourself.
 
   When it returns, relay the report in a few lines. A PR was opened or updated → start the [verify agent](#verify-agent) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs: merge only on their pick of "Merge PR #M" ([quick merge](#quick-merge)), never on your own.
+- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`. Merging stays theirs: merge only on their pick of "Merge PR #M" ([quick merge](#quick-merge)), or in automatic mode a PR that passes quick merge, never otherwise.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer. Each run ends by reporting what changed (card, PR, commit).
@@ -155,7 +158,7 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 | `ready` | agent brief approved | an agent picks it up | Todo |
 | `building` | branch, no PR yet | PR opened, ready for review | In Progress |
 | `verifying` | open PR whose CI isn't green yet, whose current head has no `flow/review` = `success`, has changes requested, or was turned back into a draft; agent fixing | CI green, `flow/review` = `success` on the current head, AC in PR body | To Review |
-| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges | To Review |
+| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges (flow does, for a quick merge in automatic mode) | To Review |
 | `done` | merged | — | Done |
 | `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
 
@@ -183,12 +186,12 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 | Spec *(spec lane)* | `/to-spec` → `/to-tickets` (user-invoked) | parent spec + sub-issues | children `ready` |
 | Build | `flow:implement` in a fresh agent · `/implement-spec` (user-invoked) | tests asserting the AC, commits, PR ready for review | `verifying` |
 | Verify | the [verify agent](#verify-agent): `andboson:go-review` (Go) or `code-review`, then the CI loop | findings fixed and pushed, `flow/review` = `success` on the head, CI green | `awaiting-merge` |
-| Ship | the human merges | — | `done` |
+| Ship | the human merges, or flow for a [quick merge](#quick-merge) in automatic mode | — | `done` |
 | Learn | `flow:retro` (user-invoked), weekly | issues proposing lint rules, tests, CLAUDE.md lines from repeated findings and blockers | — |
 
 ## Gates
 
-Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](#quick-merge) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
+Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](#quick-merge) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. A repo whose AGENTS.md or CLAUDE.md holds `flow quick merge: automatic` has given a standing yes for PRs that pass quick merge, and flow merges those without asking; every PR that needs review still waits for the human. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
 
 ## WIP limits
 
@@ -206,7 +209,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
-Ask first: merging (the "Merge PR #M" choice is that ask), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
+Ask first: merging (the "Merge PR #M" choice is that ask; in automatic mode, a PR that passes quick merge is merged without asking), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 
 ## Board
 
