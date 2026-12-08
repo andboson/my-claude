@@ -1,6 +1,6 @@
 ---
 name: init
-description: Sets a repo up for the flow. Audits it quickly for agent steering files, an architecture doc, a glossary, their staleness, and a GitHub Project board with the flow's Status columns and labels, prints one pass/fail line per check, then offers to fix each gap and writes only what you accept.
+description: Sets a repo up for the flow. Audits it quickly for agent steering files, an architecture doc, a glossary, their staleness, and a GitHub Project board with the flow's Status columns and labels, prints one pass/fail line per check, then offers to fix each gap and writes only what you accept. Where `/flow:init` is unavailable, as in OMP, run it as `/flow init`.
 disable-model-invocation: true
 ---
 

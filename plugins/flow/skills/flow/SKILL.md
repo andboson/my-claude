@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its board card, checks the stage's exit criterion, then offers the next transitions as choices and runs the one you pick, looping until you stop. With no issue, shows what waits on you. With `pickup`, builds the top ready card unattended, for a schedule.
+description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its card, checks the exit criterion, offers the next transitions and runs the one you pick, until you stop. With no issue, shows what waits on you. With `pickup`, builds the top ready card unattended. With `init`, sets the repo up.
 disable-model-invocation: true
 ---
 
@@ -30,7 +30,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 ## `/flow` with no issue
 
-Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into within a column, which is the order `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
+Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into a column, as `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
 1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
@@ -42,6 +42,10 @@ End by asking as in step 7, with the recommended action first and the next two c
 ## `/flow pickup`
 
 Unattended, for a schedule: read `references/pickup.md` and follow it.
+
+## `/flow init`
+
+Also `:init`, what OMP passes for `/flow:init`. Read [init](../init/SKILL.md) and follow it in full, not through the Skill tool.
 
 ## Choices
 
@@ -75,7 +79,7 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 
 ## Running a step
 
-- **Skill**: invoke it with the Skill tool and the issue as argument. When it finishes, the loop goes on: don't end the turn or tell the human what to type; go straight back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop routing; the loop resumes at their next `/flow`.
+- **Skill**: invoke it with the Skill tool and the issue as argument. When it finishes, don't end the turn or tell the human what to type: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop routing; the loop resumes at their next `/flow`.
 - **Build**: runs in a fresh agent, so triage and shaping chat stays out of it (rule zero: the brief is all it needs). Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
 - **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
@@ -94,7 +98,7 @@ Next: add the AC to PR #37's body
 
 Then the question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
-Keep to that shape; detail only where a check failed. Outside a confirmed run, change nothing but card positions.
+Keep to that shape; detail only failed checks. Outside a confirmed run, change nothing but card positions.
 
 # The flow
 
@@ -140,7 +144,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 ## Rules
 
 - **AC are the thread**: triage writes them, build tests them, review checks them, the PR body quotes them.
-- **Done means pushed.** Work staged in a worktree isn't done; build ends with an open PR.
+- **Done means pushed**: build ends with an open PR, not staged work.
 - **Git and PR work goes through `andboson:pr`.** Creating a branch, committing, opening a PR, writing or editing its body, marking it ready: call the Skill tool with `andboson:pr` first. Plain `git` and `gh` only when the tool refuses it, and say so.
 - **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
 - **The stage that finishes moves the card.**
@@ -148,13 +152,13 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 ## Authorization
 
-Installing this plugin is standing authorization for the routine steps of this flow. Run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
+Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask; in automatic mode, a PR that passes quick merge is merged without asking), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 
 ## Board
 
-A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Read and move it with the scripts next to this file, run from the repo; they need `gh` with the `project` scope.
+A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. The scripts next to this file read and move it, run from the repo, with `gh`'s `project` scope.
 
 - **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title.
 
