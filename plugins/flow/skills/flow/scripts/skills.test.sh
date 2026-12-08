@@ -75,6 +75,8 @@ ref verify-agent.md '`security scan skipped: trivy not installed`'
 ref verify-agent.md 'unless its line ends `accepted by <login>`'
 ref verify-agent.md '`medium`, `low` and `unknown` ones never block'
 ref verify-agent.md 'never report the scan as clean'
+ref verify-agent.md 'Run it again after your last commit'
+ref verify-agent.md 'still do step 3 for the review'
 # #12: `/flow stats` runs the script and stops; its flags and report are described in the board reference
 has flow '`/flow stats`' '`scripts/stats.sh [--since YYYY-MM-DD]`'
 has flow '`/flow stats`' 'then stop'

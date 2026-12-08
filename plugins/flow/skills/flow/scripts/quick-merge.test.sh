@@ -86,10 +86,11 @@ grep -q 'changed lines' <<<"$out" && { echo "FAIL size line printed:"; echo "$ou
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
 pr 10 web/pnpm-lock.yaml;                        expect "needs review" "no dependency manifest"
-for f in Dockerfile Dockerfile.prod docker/app.Dockerfile Containerfile; do
+for f in Dockerfile Dockerfile.prod docker/app.Dockerfile build/app.dockerfile Containerfile; do
   pr 10 "$f";                                    expect "needs review" "no Dockerfile changed"
 done
 pr 10 docs/dockerfile-notes.md;                  expect "quick merge"
+pr 10 gradle.lockfile;                           expect "needs review" "no dependency manifest"
 # a file-set filter that can't run fails its items, never passes them
 chmod -x "$tmp/scripts/security-scan.sh"
 pr 10 go.sum 2>/dev/null;                        expect "needs review" "no dependency manifest" 2>/dev/null

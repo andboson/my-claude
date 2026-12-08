@@ -16,9 +16,10 @@
 # that lets something through
 set -euo pipefail
 
-deps() { grep -iE '(^|/)(go\.(mod|sum)|package\.json|[^/]*lock[^/]*\.(json|yaml|yml|toml)|[^/]*\.lock|Cargo\.toml|pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|composer\.json|pom\.xml|build\.gradle[^/]*)$' || true; }
-# case matters here, so that docs/dockerfile-notes.md is not a Dockerfile
-dockerfiles() { grep -E '(^|/)(Dockerfile(\.[^/]*)?|[^/]*\.Dockerfile|Containerfile)$' || true; }
+deps() { grep -iE '(^|/)(go\.(mod|sum)|package\.json|[^/]*lock[^/]*\.(json|yaml|yml|toml)|[^/]*\.lock|[^/]*\.lockfile|Cargo\.toml|pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|composer\.json|pom\.xml|build\.gradle[^/]*)$' || true; }
+# case matters here, so that docs/dockerfile.md is not a Dockerfile; *.dockerignore
+# is BuildKit's ignore file
+dockerfiles() { grep -E '(^|/)(Dockerfile(\.[^/]*)?|dockerfile|[^/]*\.[Dd]ockerfile|Containerfile)$' | grep -v '\.dockerignore$' || true; }
 scanned() { local paths; paths=$(cat); { deps <<<"$paths"; dockerfiles <<<"$paths"; } }
 case ${1:-} in deps | dockerfiles) "$1"; exit ;; esac
 (($# == 1)) || { echo "usage: security-scan.sh M" >&2; exit 2; }
@@ -39,16 +40,20 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 db=()
 # scan REV NAME LABEL: trivy's report on REV's manifests and Dockerfiles in $tmp/NAME.json
 scan() {
-  local f files rc=0 dir=$tmp/$2
+  local f files oid type rc=0 dir=$tmp/$2
   mkdir "$dir"
   # committed files only, and only these: no trivy.yaml or .trivyignore from the PR
   files=$(git -c core.quotePath=false ls-tree -r --full-tree --name-only "$1" | scanned) || die "cannot list the files on $3"
   while IFS= read -r f; do
     [[ -n $f ]] || continue
+    read -r oid type _ <<<"$(git cat-file --batch-check --follow-symlinks <<<"$1:$f")"
+    [[ $type == blob ]] || continue # a link that leads to no file in the repo
     mkdir -p "$dir/$(dirname "$f")"
-    git cat-file blob "$1:$f" >"$dir/$f" || die "cannot read $f on $3"
+    # no inline ignores either: on every side, so the sides stay comparable
+    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):ignore/\1:kept/g' >"$dir/$f" || die "cannot read $f on $3"
   done <<<"$files"
   (cd "$dir" && trivy fs --scanners vuln,misconfig --misconfig-scanners dockerfile --include-dev-deps \
+    --file-patterns 'pip:requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \
     --format json --no-progress --skip-version-check ${db[@]+"${db[@]}"} .) >"$dir.json" 2>"$dir.log" || rc=$?
   ((rc == 0)) || die "trivy failed on $3 (exit $rc)"
   jq -e .SchemaVersion "$dir.json" >/dev/null 2>&1 || die "trivy printed no report for $3"
@@ -68,14 +73,16 @@ fi
 
 # ponytail: a finding is its file and ID (and package), counted, since versions and
 # line numbers move; a renamed file's old findings therefore look new
-out=$(jq -rs --argjson pr "$pr" '
+# a file, not --argjson: long PR threads overflow the argument size limit
+printf '%s' "$pr" >"$tmp/pr.json"
+out=$(jq -rs --slurpfile pr "$tmp/pr.json" '
   def findings: [.Results[]? | .Target as $t
     | ([.Vulnerabilities[]? | {k: [$t, .PkgName, .VulnerabilityID], id: .VulnerabilityID, s: .Severity,
           d: "\(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) in \($t)\(if (.FixedVersion // "") != "" then " (fixed in \(.FixedVersion))" else "" end)"}]
         | unique_by(.k)[]),
       (.Misconfigurations[]? | select(.Status == "FAIL")
         | {k: [$t, .ID], id: .ID, s: .Severity, d: "\(.ID) in \($t): \(.Message | gsub("\\s+"; " "))"})];
-  ([$pr.comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) | .author.login as $who
+  ([$pr[0].comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) | .author.login as $who
     | .body | split("\n")[] | capture("^security accept:\\s*(?<id>[A-Za-z0-9-]+)") | {key: .id, value: $who}]
     | from_entries) as $ok
   | (.[0] | findings) as $head | (.[1:] | map(findings)) as $bases

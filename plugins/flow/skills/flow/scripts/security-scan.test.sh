@@ -26,7 +26,7 @@ grep -rqx ERROR . && printf '2026-01-01T00:00:00Z\tERROR\t[dockerfile scanner] F
 find . -type f | sed 's|^\./||' | sort | while read -r f; do
   jq -Rn --arg t "\$f" '[inputs | split(" ")] as \$l | {Target: \$t,
     Vulnerabilities: [\$l[] | select(.[0] == "VULN") | {VulnerabilityID: .[1], PkgName: .[2], InstalledVersion: .[3], Severity: .[4], FixedVersion: "9.9"}],
-    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
+    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | select(.[1] as \$id | any(\$l[]; .[0] == "#trivy:ignore:" + \$id or .[0] == "#tfsec:ignore:" + \$id) | not) | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
 done | jq -s '{SchemaVersion: 2, Results: .}'
 EOF2
 chmod +x "$tmp/bin/"*
@@ -113,9 +113,31 @@ repo; put Dockerfile 'FROM x'; commit d
 rc=0; out=$(PATH="$tmp/tools" "$here/security-scan.sh" 7) || rc=$?
 check "no trivy" "$rc $out" "0 security scan skipped: trivy not installed"
 
+# the PR can't silence its own findings, inline
+repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:ignore:DS-TF' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y'; commit ignore; run
+check "inline ignore" "$rc $out" '0 security scan: trivy
+high · DS-NEW in Dockerfile: root
+low · DS-TF in Dockerfile: y'
+
+# names trivy needs a pattern to read
+grep -qF -- '--file-patterns pip:requirements[^/]*\.txt --file-patterns dockerfile:(^|/)dockerfile$' "$tmp/calls" ||
+  { echo "FAIL file patterns: $(cat "$tmp/calls")"; fail=1; }
+
+# a symlinked Dockerfile is scanned as the file it points to; a dangling one is left out
+repo; put docker/prod 'MISCONF DS-LINK LOW z'; ln -s docker/prod app.Dockerfile; ln -s nowhere gone.Dockerfile; commit link; run
+check "symlink" "$rc $out" '0 security scan: trivy
+low · DS-LINK in app.Dockerfile: z'
+
+# a PR thread longer than one argument may be
+jq -n '{baseRefName: "main", comments: [{authorAssociation: "NONE", author: {login: "bot"}, body: ("x" * 200000)}]}' >"$tmp/pr.json"
+run
+check "long thread" "$rc $out" '0 security scan: trivy
+low · DS-LINK in app.Dockerfile: z'
+echo '{"baseRefName":"main","comments":[]}' >"$tmp/pr.json"
+
 # the file sets quick-merge.sh shares
-check "deps" "$(printf 'go.mod\nsrc/a.go\nweb/Yarn.lock\n' | "$here/security-scan.sh" deps)" $'go.mod\nweb/Yarn.lock'
-check "dockerfiles" "$(printf 'Dockerfile\ndocs/dockerfile-notes.md\nx/Containerfile\n' | "$here/security-scan.sh" dockerfiles)" $'Dockerfile\nx/Containerfile'
+check "deps" "$(printf 'go.mod\nsrc/a.go\nweb/Yarn.lock\ngradle.lockfile\n' | "$here/security-scan.sh" deps)" $'go.mod\nweb/Yarn.lock\ngradle.lockfile'
+check "dockerfiles" "$(printf 'Dockerfile\ndocs/dockerfile-notes.md\ndocs/dockerfile.md\nDockerfile.dockerignore\nx/Containerfile\nx/dockerfile\nx/app.dockerfile\n' | "$here/security-scan.sh" dockerfiles)" $'Dockerfile\nx/Containerfile\nx/dockerfile\nx/app.dockerfile'
 
 ((fail)) && exit 1
 echo "all security-scan tests passed"

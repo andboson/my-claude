@@ -9,7 +9,7 @@ The verify stage reviews the diff and watches CI. Nothing looks for vulnerable d
 ## Decision
 
 - **Scanner: `trivy`.** One binary covers Go, npm and the other manifests quick merge knows, plus Dockerfile checks, and prints JSON a script can compare. The `cve-scanner` skill is an agent's reading, not repeatable, and not part of this plugin; `security-review` reviews code, not dependencies.
-- **`security-scan.sh` runs only** when the diff touches a dependency manifest, lockfile or Dockerfile. It scans only those files, as committed, so a PR can't bring its own `trivy.yaml` or `.trivyignore`.
+- **`security-scan.sh` runs only** when the diff touches a dependency manifest, lockfile or Dockerfile. It scans only those files, as committed, so a PR can't bring its own `trivy.yaml` or `.trivyignore`. Inline `trivy:ignore` and `tfsec:ignore` comments are disarmed in the copies.
 - **New means absent from the merge base and from the base branch's tip.** A finding is its file and ID (and package), counted. Versions and line numbers don't make it new.
 - **High and Critical block `flow/review`** until fixed or accepted. Lower ones are listed in the PR body.
 - **Acceptance** is the line `security accept: <ID>` in a PR comment by an owner, member or collaborator, so a later verify agent, which reads no chat, sees it.
