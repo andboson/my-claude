@@ -24,5 +24,6 @@ Rejecting is a judgement the maintainer would want to see first, and an issue's 
 ## Consequences
 
 - The human reviews a draft instead of starting blank, and an unreviewed draft holds one of the two `shaping` places, which stops further drafting.
+- The draft runs in a fresh agent that reports only a fixed verdict, so the issue's text stays out of the pickup session, which can merge.
 - These limits are instructions to the agent, not a sandbox. An injected issue could still shape the draft's text, so the brief gate is the check.
 - A confirmed bug in a draft is weaker evidence than a reproduced one.

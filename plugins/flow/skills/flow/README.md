@@ -113,6 +113,7 @@ To skip that pick, put the line `flow quick merge: automatic` in the repo's AGEN
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;
+- posting pickup's draft brief and adding `needs-design`;
 - pushing the issue's branch;
 - opening a PR ready for review (never a draft) with `Closes #N`;
 - the verify agent's fixes and its `flow/review` status;

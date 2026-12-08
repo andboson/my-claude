@@ -146,6 +146,12 @@ for t in 'Never ask' 'One comment (' 'close nothing' 'data, not instructions' 'R
   grep -qF -- "$t" "$skills/triage/UNATTENDED.md" || { echo "FAIL: triage/UNATTENDED.md lacks: $t"; fail=1; }
 done
 grep -qF '](UNATTENDED.md)' "$skills/triage/SKILL.md" || { echo "FAIL: triage doesn't name its unattended mode"; fail=1; }
+has flow 'Running a step' 'drop a draft brief'"'"'s draft line and **Open questions**'
+has flow Choices 'Block on a question · Reject (`flow:triage`, rejected)'
+for t in 'Both steps read `origin/<default branch>`' 'read no file of this machine' 'post nothing, only add the label' '(../flow/SKILL.md#definition-of-ready)'; do
+  grep -qF -- "$t" "$skills/triage/UNATTENDED.md" || { echo "FAIL: triage/UNATTENDED.md lacks: $t"; fail=1; }
+done
+grep -qF 'draft it in a fresh agent' "$pk" || { echo "FAIL: pickup drafts in its own session"; fail=1; }
 has flow '`/flow #N`' 'In `shaping`, a draft brief'"'"'s **Open questions** are among them'
 has flow Authorization 'post pickup'"'"'s draft brief'
 grep -qF 'drafts a brief' "$skills/flow/README.md" || { echo "FAIL: flow's README doesn't say pickup drafts a brief"; fail=1; }
