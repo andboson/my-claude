@@ -69,6 +69,11 @@ ref verify-agent.md 'record and post its findings as in step 3'
 for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
+# #12: `/flow stats` runs the script and stops; its flags and report are described in the board reference
+has flow '`/flow stats`' '`scripts/stats.sh [--since YYYY-MM-DD]`'
+has flow '`/flow stats`' 'then stop'
+ref board.md '`scripts/stats.sh [--since YYYY-MM-DD]`'
+[[ -x $skills/flow/scripts/stats.sh ]] || { echo "FAIL: stats.sh is missing"; fail=1; }
 # #31: the router core stays small, keeps rule zero, and names each reference where it's read
 core=$skills/flow/SKILL.md cap=15000
 size=$(wc -c <"$core")  # bytes: never fewer than chars

@@ -14,6 +14,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
 | `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
 | `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
+| `/flow:flow stats [--since YYYY-MM-DD]` | Time per state, `Blocked:` comments and completed issues per week, last 4 weeks by default. Changes nothing ([ADR 0007](../../../../docs/adr/0007-flow-stats-data-sources.md)) |
 | `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent, in its own git worktree, and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
@@ -133,6 +134,7 @@ Priority is the order of cards within each column, as you drag them on the board
 | `init.sh [projects\|link N\|create\|options\|labels]` | `/flow:init`'s audit, read-only; with an argument, fixes one board gap |
 | `review.sh N M` | The verify agent's external review: runs the repo's review command on the brief and the diff, prints its findings; `review: built-in` when none is set |
 | `worktree.sh add N [branch]\|remove N\|sweep [N...]` | Pickup's worktrees: creates one, removes it, sweeps finished ones |
+| `stats.sh [--since YYYY-MM-DD]` | `/flow stats`'s report: time per state, `Blocked:` comments and completed issues per week, read-only |
 | `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
 
 The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.
