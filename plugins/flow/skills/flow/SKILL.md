@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its card, checks the exit criterion, offers the next transitions and runs the one you pick, until you stop. With no issue, shows what waits on you. With `pickup`, builds the top ready card unattended. With `init`, sets the repo up.
+description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its card, checks the exit criterion, offers the next transitions and runs the one you pick, until you stop. With no issue, shows what waits on you. With `pickup`, runs pickup. With `init`, sets the repo up.
 disable-model-invocation: true
 ---
 
@@ -41,7 +41,7 @@ End by asking as in step 7, with the recommended action first and the next two c
 
 ## `/flow pickup`
 
-Unattended, for a schedule: read `references/pickup.md` and follow it.
+Unattended: read [pickup](../pickup/SKILL.md) and follow it in full, not via the Skill tool.
 
 ## `/flow init`
 

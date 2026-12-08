@@ -1,0 +1,31 @@
+---
+name: pickup
+description: Builds the top small-lane `ready` card unattended, in a fresh agent, and starts the verify agent on its PR. Never asks. Meant for a schedule, such as `/loop 1h /flow:pickup`. Also runs as `/flow:flow pickup`.
+disable-model-invocation: true
+---
+
+# Pickup
+
+Paths like `../flow/scripts/…` are relative to this skill's directory. [The flow](../flow/SKILL.md#the-flow) defines the states, the board and what runs [without asking](../flow/SKILL.md#authorization).
+
+Unattended: built to run on a schedule (`/loop 1h /flow:pickup`), so it never asks anything. It builds at most one `ready` card per run. Every card it can take has a brief the human already approved, so no gate is skipped.
+
+1. **Merge.** Run `../flow/scripts/board.sh`, then `../flow/scripts/quick-merge.sh M` for each PR in `awaiting-merge`. Each whose output reads `mode: automatic` and `verdict: quick merge`: merge it with `../flow/scripts/quick-merge.sh --merge --announce M` ([quick merge](../flow/references/quick-merge.md)). In `suggest` mode, merge nothing.
+2. **Guards.** Skip the run, changing nothing, when any of these holds, and say which:
+   - a build agent or [verify agent](../flow/references/verify-agent.md) this session started is still running (they share this checkout);
+   - `awaiting-merge` is at its [WIP limit](../flow/SKILL.md#wip-limits), counting only PRs not merged in step 1 whose `../flow/scripts/quick-merge.sh M` passes `flow/review success on head`.
+3. **Stalls.** Nothing of this session is running, yet an issue is `building` with its card unchanged for 2 hours, or the working tree has uncommitted changes: the build that left them died. Mark that issue blocked (the one whose branch is checked out, for a dirty tree), as the implement skill's ["Blocked"](../implement/SKILL.md#blocked) section sets out, with a `Blocked:` comment saying the build stalled and listing any uncommitted files, which you leave as they are. Then skip the run. A dirty tree on no issue's branch: skip and say so. An issue `building` for less than 2 hours: skip; it may be building elsewhere.
+4. **Pick** the top `ready` card, in board order, whose brief (`../flow/scripts/issue.sh N`) chose the small lane; pass over spec-lane cards, which need typed commands. None → skip. Fix its drift as in step 3 of [`/flow #N`](../flow/SKILL.md#flow-n).
+5. **Build** it as in [build](../flow/references/build.md): a fresh agent, then the [verify agent](../flow/references/verify-agent.md) on its PR. A blocker becomes `blocked` on the issue and waits there for the human. Don't route again afterwards: go to Report.
+6. **Report** in a few lines: each PR merged in step 1 with its merge commit, the card taken (or why none), the PR or the blocker, and the verify agent's state. End with the [Stop choice](#stop-choice). Then end the run.
+
+Pickup never triages, shapes or approves a brief: the human's `/flow` does those. It merges only in step 1, only in automatic mode, and only a PR whose verdict is `quick merge`; in `suggest` mode its report may say a ready PR qualifies for quick merge.
+
+## Stop choice
+
+Every report, a skipped run's too, ends by offering to stop the loop that runs pickup. Never with a question that blocks: the loop must not wait on it.
+
+- Where the harness has a next-step box that doesn't block (Claude Code desktop): a "Stop pickup" button.
+- Elsewhere: one line, "Say `stop pickup` to stop this loop."
+
+Picked or said: list the session's recurring jobs, delete the one whose prompt runs pickup (the `/loop` cron job), and report that the loop stopped. No such job (a one-off run, a cloud task): stop nothing and say so; a cloud task stops with `/schedule`. Leave a verify agent that is still running alone; say it will finish on its own.
