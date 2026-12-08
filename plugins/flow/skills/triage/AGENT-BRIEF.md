@@ -12,6 +12,7 @@ The issue may sit in `ready` for days or weeks while the codebase changes. Write
 
 - **Do** describe interfaces, types and behavioral contracts, naming the types, function signatures or config shapes to look for or change.
 - **Don't** reference file paths or line numbers, or assume the current structure will stay.
+- **Exception:** Paths are allowed only in the optional **Where to start** line, labelled as possibly stale. It names symbols and the file each lives in today, never line numbers. Fill it from the code triage's Verify step read; leave it out when Verify read no code. A revised brief keeps the line it already has, minus any entry the revision makes irrelevant, and drops the line when no entry is left.
 
 ### Behavioral, not procedural
 
@@ -51,6 +52,8 @@ Be specific about edge cases and error conditions.
 - `TypeName`: what needs to change and why
 - `functionName()` return type: what it currently returns vs what it should return
 - Config shape: any new configuration options needed
+
+**Where to start (hints, may be stale):** `TypeName` in `path/to/file.go`; `functionName()` in `path/to/other.go`
 
 **Acceptance criteria:**
 - [ ] Specific, testable criterion 1
