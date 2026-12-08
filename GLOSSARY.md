@@ -82,7 +82,7 @@ The background agent that independently reviews a PR, fixes what it finds, sets 
 _Avoid_: CI watcher (its predecessor)
 
 **Independent review**:
-The verify agent's review, done without the build's chat. The build's own review is a **self-review**; a human's is a **human review**.
+The verify agent's review, done without the build's chat: by its own review skill, or by the repo's external review command (the line `flow review command: <command>` in AGENTS.md). The build's own review is a **self-review**; a human's is a **human review**.
 _Avoid_: "review" on its own when it's unclear which
 
 **Quick merge**:
