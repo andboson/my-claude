@@ -32,14 +32,14 @@ done | jq -s '{SchemaVersion: 2, Results: .}'
 EOF2
 chmod +x "$tmp/bin/"*
 # a PATH without trivy, for the "not installed" case: the real one may be on this machine
-for t in bash env git jq grep sed mktemp rm mkdir dirname cat tr cut; do ln -s "$(command -v "$t")" "$tmp/tools/$t"; done
+for t in bash env git jq grep sed mktemp rm mkdir dirname cat tr cut wc; do ln -s "$(command -v "$t")" "$tmp/tools/$t"; done
 ln -s "$tmp/bin/gh" "$tmp/tools/gh"
 export PATH="$tmp/bin:$PATH"
 
 fail=0
 check() { [[ $2 == "$3" ]] || { echo "FAIL $1: got [$2], want [$3]"; fail=1; }; }
 commit() { git add -A; git -c user.name=t -c user.email=t@t commit -qm "$1"; }
-put() { mkdir -p "$(dirname "$1")"; printf '%s\n' "${@:2}" >"$1"; }
+put() { [[ $1 != -- ]] || shift; mkdir -p -- "$(dirname -- "$1")"; printf '%s\n' "${@:2}" >"./$1"; }
 # repo: an origin whose main holds some old findings, and a PR branch off it
 repo() {
   cd "$tmp"; rm -rf "$tmp/origin" "$tmp/repo"
@@ -153,7 +153,10 @@ repo; put :/Dockerfile 'MISCONF DS-COLON HIGH c'; commit colon; run
 check "colon directory" "$rc $out" '0 security scan: trivy
 high · DS-COLON in :/Dockerfile: c'
 repo; put $'x\nweb/Dockerfile' 'MISCONF DS-NL HIGH n'; commit newline; run
-check "newline in a name" "$rc $out" $'1 failure: cannot read x\1web/Dockerfile on the PR head'
+check "newline in a name" "$rc $out" "1 failure: a file name holds a newline"
+# odd names: an invalid UTF-8 byte under a UTF-8 locale, a leading dash
+repo; put $'x\xff/Dockerfile' 'MISCONF DS-FF HIGH f'; put -- -x/Dockerfile 'MISCONF DS-DASH HIGH d'; commit odd; LC_ALL=C.UTF-8 run
+{ [[ $rc == 0 ]] && grep -aq 'DS-DASH in -x/Dockerfile' <<<"$out" && grep -aq 'high · DS-FF' <<<"$out"; } || { echo "FAIL odd names: $rc $out"; fail=1; }
 
 # only ignore markers are rewritten: an image named trivy stays itself
 repo; put Dockerfile 'MISCONF DS-IMG LOW FROM aquasec/trivy:latest'; commit img; run
