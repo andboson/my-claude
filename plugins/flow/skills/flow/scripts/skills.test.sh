@@ -146,5 +146,14 @@ impl "Hand over" | grep -qF 'with the `andboson:pr` rules [already loaded](../fl
 impl "Hand over" | grep -qF 'Skill tool' && { echo "FAIL: implement's Hand over step loads andboson:pr again"; fail=1; }
 brief verify-agent.md | grep -qF 'load it once and reuse its rules on later pushes' || { echo "FAIL: verify-agent's brief doesn't load andboson:pr once"; fail=1; }
 [[ $(brief verify-agent.md | grep -o 'Skill tool' | wc -l) == 2 ]] || { echo "FAIL: verify-agent's brief doesn't call the Skill tool exactly twice (review and andboson:pr)"; fail=1; }
+# #34: triage passes its code map to implement as an optional, stale-tolerant hints line
+hints='**Where to start (hints, may be stale):**'
+grep -qF -- "$hints" <<<"$(sed -n '/^## Template/,$p' "$ag")" || { echo "FAIL: the brief template lacks the hints line"; fail=1; }
+grep -qF 'Paths are allowed only in the' <<<"$(sed -n '/^### Durability/,/^### Behavioral/p' "$ag")" || { echo "FAIL: Durability over precision doesn't except the hints line"; fail=1; }
+grep -qF 'leave it out when Verify read no code' <<<"$(sed -n '/^4\. \*\*Apply/,/^Done when/p' "$skills/triage/SKILL.md")" || { echo "FAIL: triage doesn't fill the hints line from Verify"; fail=1; }
+for t in "$hints" 'check that each named symbol still lives there' 'search for it by name'; do
+  impl Build | grep -qF -- "$t" || { echo "FAIL: implement's Build step lacks: $t"; fail=1; }
+done
+ls "$repo"/docs/adr/*-flow-brief-code-hints.md >/dev/null 2>&1 || { echo "FAIL: no ADR for brief code hints"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
