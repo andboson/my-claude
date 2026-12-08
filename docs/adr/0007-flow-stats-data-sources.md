@@ -8,8 +8,9 @@ Status: accepted (issue #12)
 
 ## Decision
 
-- **Refining, ready, building** start at the first entry into To Refine, Todo and In Progress, from timeline events. Refining and ready end at the next of those entries; building ends when the merged PR was opened.
-- **Verifying and awaiting merge** use the merged PR: opened time, the earliest `flow/review` success on its head, merged time. The status comes from the REST list, which keeps the history; GraphQL returns only the latest status per context.
+- **Refining, ready, building** start at the first entry into To Refine, Todo and In Progress, from timeline events. Refining ends at the first entry into Todo, ready at the first entry into In Progress; building ends when the PR was opened.
+- **Verifying and awaiting merge** use the PR: opened time, the earliest `flow/review` success on its head, merged time. The status comes from the REST list, which keeps the history; GraphQL returns only the latest status per context.
+- The PR is the first merged one that closes the issue, so a reopened issue's later fix doesn't stretch `building`.
 - An issue missing either end of a stage, or with the ends out of order, is left out of that stage.
 - Nothing is stored: every run reads GitHub again.
 

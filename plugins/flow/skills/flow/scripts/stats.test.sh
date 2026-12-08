@@ -11,6 +11,7 @@ cat >"$tmp/bin/gh" <<EOF2
 { echo "\$*" | tr '\n' ' '; echo; } >>"$tmp/calls"
 case "\$*" in
   "repo view"*) echo o/r ;;
+  "api graphql"*projectsV2*) ;;  # board.sh looking for the project: none
   "api graphql"*) cat "$tmp/issues.json" ;;
   *"/issues/comments?"*) cat "$tmp/comments.json" ;;
   *"/commits/"*"/statuses"*) a="\$*"; sha=\${a##*/commits/}; cat "$tmp/status-\${sha%%/*}.json" 2>/dev/null || echo '[]' ;;
@@ -52,7 +53,7 @@ echo '[]' >"$tmp/comments.json"
 # #4 was not planned; #5 closed before the window. Two pages, as --paginate prints them.
 d=2026-03-02
 { { issue 1 COMPLETED ${d}T20:00:00Z "To Refine=${d}T10:00:00Z" "Todo=${d}T11:00:00Z" "In Progress=${d}T11:10:00Z" "Todo=${d}T11:20:00Z" \
-      | pr aaa ${d}T12:10:00Z ${d}T15:00:00Z
+      | pr aaa ${d}T12:10:00Z ${d}T15:00:00Z | pr ccc ${d}T18:00:00Z ${d}T19:00:00Z  # a later fix: ignored
   issue 2 COMPLETED ${d}T20:00:00Z "To Refine=${d}T10:00:00Z" "Todo=${d}T13:00:00Z" "In Progress=${d}T13:30:00Z" \
       | pr bbb ${d}T13:40:00Z ${d}T14:00:00Z; } | page
   { issue 3 COMPLETED ${d}T20:00:00Z "Todo=${d}T11:00:00Z" "In Progress=${d}T11:20:00Z"
@@ -78,8 +79,15 @@ for s in refining ready building verifying 'awaiting merge'; do has "$s - - 0"; 
 # default window: 4 weeks
 ago() { jq -nr --argjson d "$1" 'now - $d*86400 | floor | todate'; }
 { issue 1 COMPLETED "$(ago 20)"; issue 2 COMPLETED "$(ago 35)"; } | page >"$tmp/issues.json"
+before=$(ago 28 | cut -c1-10)
 run
-has "completed issues since $(ago 28 | cut -c1-10): 1"
+# either date, if midnight passed during the run
+grep -qxE "completed issues since ($before|$(ago 28 | cut -c1-10)): 1" <<<"$out" || bad "default window"
+
+# no cached project and board.sh can't pick one: say why
+rm "$cache/project"
+if run; then bad "ran without a project"; elif [[ $out != *'Expected one project'* ]]; then bad "board.sh's reason is lost"; fi
+echo PROJ >"$cache/project"
 
 # bad arguments
 for a in '--since 2026-3-1' '--since 2026-02-30' '--since' '--since yesterday' '--days 3'; do

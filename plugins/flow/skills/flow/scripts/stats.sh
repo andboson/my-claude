@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # $ in the quoted GraphQL and jq is theirs, not the shell's
 # Prints the flow's numbers for issues closed as completed since a date (default 4 weeks ago):
-# time per state, blocked builds and completed issues per week. Read-only on GitHub (ADR 0007).
+# time per state, `Blocked:` comments (all issues) and completed issues per week. Read-only on GitHub (ADR 0007).
 # Usage: stats.sh [--since YYYY-MM-DD]
 set -euo pipefail
 
@@ -16,7 +16,8 @@ case $# in
 esac
 here=$(dirname "$0")
 . "$here/lib.sh"
-[[ -s $dir/project ]] || "$here/board.sh" >/dev/null  # writes only this clone's cache
+# board.sh writes only this clone's cache; it explains its failures on stdout
+[[ -s $dir/project ]] || out=$("$here/board.sh") || { echo "$out" >&2; exit 2; }
 from=${since}T00:00:00Z
 
 # ponytail: first 100 card moves and 10 PRs per issue, nested pages not followed; only first entries matter
@@ -31,7 +32,7 @@ issues=$(gh api graphql --paginate -F owner="${repo%/*}" -F name="${repo#*/}" -F
           state createdAt mergedAt headRefOid } } } } } }' |
   jq -s --arg from "$from" '[.[].data.repository.issues.nodes[]
     | select(.stateReason == "COMPLETED" and .closedAt >= $from)
-    | .pr = ([.closedByPullRequestsReferences.nodes[] | select(.state == "MERGED")] | max_by(.mergedAt))]')
+    | .pr = ([.closedByPullRequestsReferences.nodes[] | select(.state == "MERGED")] | min_by(.mergedAt))]')
 
 # the earliest flow/review success on each merged head; the REST list keeps the whole history
 reviewed='{}'
