@@ -9,7 +9,9 @@
 # With --merge, re-runs the checks and, only on a quick-merge verdict, merges the
 # checked head by the first method the repo allows that GitHub accepts: merge
 # commit, then squash, then rebase. Then prints the method, the merge commit and
-# the command that reverts it. Run --merge only on the human's pick of "Merge PR #M".
+# the command that reverts it, and moves the card of each issue the PR closes to
+# Done ("#N → Done", or a warning that keeps the exit status). Run --merge only
+# on the human's pick of "Merge PR #M".
 # With --merge --announce, the automatic merge: refuses unless the mode is
 # automatic, merges as --merge does, then posts the "Merged automatically by flow"
 # comment on the PR.
@@ -50,6 +52,12 @@ if [[ ${1:-} == --merge ]]; then
           for ((i = 1; i < n; i++)); do revert+=" $sha~$i"; done ;;
       esac
       printf '#%s merged (--%s)\nmethod: %s\nmerge commit: %s\nrevert: %s\n' "$m" "$method" "$method" "$sha" "$revert"
+      # the board's Item closed workflow may be off: move each closed issue's card here
+      if closes=$(gh pr view "$m" --json closingIssuesReferences | jq -r '.closingIssuesReferences[].number'); then
+        for n in $closes; do
+          "$(dirname "$0")/move.sh" "$n" Done || echo "warning: #$n's card was not moved to Done"
+        done
+      else echo "warning: the issues PR #$m closes were not found; their cards were not moved to Done"; fi
       if [[ -n $announce ]]; then
         gh pr comment "$m" --body "Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on $head. Revert: $revert." \
           || echo "warning: the merge announcement was not posted"

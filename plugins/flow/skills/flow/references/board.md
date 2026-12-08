@@ -18,4 +18,4 @@ The scripts keep `andboson-flow/` in the clone's git dir: never committed, share
 - CI and review come live from `board.sh` each run. Never cache them: a finishing CI run doesn't change any `updatedAt`.
 - A column `move.sh` can't find makes it refetch the column ids. Any other id error (project deleted or swapped): delete the folder and run `board.sh` again.
 
-One-time setup, in the project's Workflows settings (UI only): *Item added* → To Refine; *Auto-add* for the repo's issues; *Pull request linked to issue* → To Review; *Item closed* → Done. Labels `needs-design`, `needs-info` and `wontfix` exist in the repo.
+One-time setup, in the project's Workflows settings (UI only): *Item added* → To Refine; *Auto-add* for the repo's issues; *Pull request linked to issue* → To Review; *Item closed* → Done, for issues closed outside the flow (`quick-merge.sh --merge` moves its own cards). Labels `needs-design`, `needs-info` and `wontfix` exist in the repo.

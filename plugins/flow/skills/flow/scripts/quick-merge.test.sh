@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
 # Tests quick-merge.sh against a stub gh and a throwaway git repo. Run: ./quick-merge.test.sh
 set -euo pipefail
-script=$(cd "$(dirname "$0")" && pwd)/quick-merge.sh
+src=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/bin" "$tmp/repo"
+mkdir "$tmp/bin" "$tmp/repo" "$tmp/scripts"
+cp "$src/quick-merge.sh" "$tmp/scripts/"; script=$tmp/scripts/quick-merge.sh
+# stub move.sh: logs each move to $tmp/moved; refuses the issues listed in $tmp/nomove
+cat >"$tmp/scripts/move.sh" <<EOF
+#!/usr/bin/env bash
+grep -qx "\$1" "$tmp/nomove" 2>/dev/null && { echo "#\$1 is not on the board and wasn't added: it is closed"; exit 1; }
+echo "\$1 \$2" >>"$tmp/moved"; echo "#\$1 → \$2"
+EOF
+chmod +x "$tmp/scripts/move.sh"
 
 # stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges and comments
 cat >"$tmp/bin/gh" <<EOF
@@ -32,9 +40,9 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
-    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" \
+    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --argjson cl "${closes:-[]}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
-      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"},
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: .})),
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
       commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
@@ -160,6 +168,43 @@ if "$script" --merge 7 --announce 2>/dev/null; then echo "FAIL took --announce a
 # suggest mode: --announce refuses before merging
 rm -f CLAUDE.md "$tmp/merged" "$tmp/comment"; onbase; pr 10 src/a.go
 if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged in suggest mode"; fail=1; fi
+
+# after a merge, each issue the PR closes has its card moved to Done
+echo '{"mergeCommitAllowed":true,"squashMergeAllowed":false,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
+moved() { # moved CASE EXPECTED: the moves logged, one "N Done" per line
+  [[ $(cat "$tmp/moved" 2>/dev/null) == "$2" ]] || { echo "FAIL $1, moved:"; cat "$tmp/moved" 2>/dev/null || true; echo "$out"; fail=1; }
+}
+rm -f "$tmp/moved"; closes='[3,4]' pr 10 src/a.go
+out=$("$script" --merge 7) && grep -qx '#3 → Done' <<<"$out" && grep -qx '#4 → Done' <<<"$out" || { echo "FAIL no Done lines:"; echo "$out"; fail=1; }
+moved "merge" $'3 Done\n4 Done'
+# the automatic merge moves them too
+rm -f "$tmp/moved"; printf 'flow quick merge: automatic\n' >AGENTS.md; onbase
+out=$("$script" --merge --announce 7) || { echo "FAIL --announce with closing issues:"; echo "$out"; fail=1; }
+moved "announce" $'3 Done\n4 Done'
+rm AGENTS.md; onbase
+# a PR that closes no issue: no move, no warning
+rm -f "$tmp/moved"; pr 10 src/a.go
+out=$("$script" --merge 7) && ! grep -q warning <<<"$out" || { echo "FAIL no closing issue:"; echo "$out"; fail=1; }
+moved "no closing issue" ""
+# a failed move warns and keeps the merge's exit 0; the other card still moves
+rm -f "$tmp/moved"; echo 3 >"$tmp/nomove"; closes='[3,4]' pr 10 src/a.go
+out=$("$script" --merge 7) && grep -qx "warning: #3's card was not moved to Done" <<<"$out" || { echo "FAIL failed move:"; echo "$out"; fail=1; }
+moved "failed move" "4 Done"
+rm "$tmp/nomove"
+# a failed lookup of the closing issues warns and keeps exit 0
+rm -f "$tmp/moved"; pr 10 src/a.go; jq '.closingIssuesReferences = 5' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+out=$("$script" --merge 7) && grep -q '^warning: ' <<<"$out" || { echo "FAIL failed lookup:"; echo "$out"; fail=1; }
+moved "failed lookup" ""
+# refused, failed or queued merges move no card
+rm -f "$tmp/moved"; closes='[3]' pr 10 go.sum
+"$script" --merge 7 >/dev/null && { echo "FAIL merged a needs-review PR"; fail=1; }
+moved "refused merge" ""
+closes='[3]' pr 10 src/a.go; echo --merge >"$tmp/reject"
+"$script" --merge 7 >/dev/null && { echo "FAIL merged with every method rejected"; fail=1; }
+moved "failed merge" ""
+rm "$tmp/reject"; jq '.mergeCommit = null' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+out=$("$script" --merge 7)
+moved "queued merge" ""
 
 # without --merge it never merges
 rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null
