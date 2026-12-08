@@ -27,12 +27,12 @@ grep -rqx ERROR . && printf '2026-01-01T00:00:00Z\tERROR\t[dockerfile scanner] F
 find . -type f | sed 's|^\./||' | sort | while read -r f; do
   jq -Rn --arg t "\$f" '[inputs | split(" ")] as \$l | {Target: \$t,
     Vulnerabilities: [\$l[] | select(.[0] == "VULN") | {VulnerabilityID: .[1], PkgName: .[2], InstalledVersion: .[3], Severity: .[4], FixedVersion: "9.9"}],
-    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | select(.[1] as \$id | any(\$l[]; .[0] == "#trivy:ignore:" + \$id or .[0] == "#tfsec:ignore:" + \$id) | not) | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
+    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | select(.[1] as \$id | any(\$l[]; .[0] | test("^#(trivy|tfsec):((exp|ws):[^:]+:)?ignore:" + \$id + "\$")) | not) | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
 done | jq -s '{SchemaVersion: 2, Results: .}'
 EOF2
 chmod +x "$tmp/bin/"*
 # a PATH without trivy, for the "not installed" case: the real one may be on this machine
-for t in bash env git jq grep sed mktemp rm mkdir dirname cat tr; do ln -s "$(command -v "$t")" "$tmp/tools/$t"; done
+for t in bash env git jq grep sed mktemp rm mkdir dirname cat tr cut; do ln -s "$(command -v "$t")" "$tmp/tools/$t"; done
 ln -s "$tmp/bin/gh" "$tmp/tools/gh"
 export PATH="$tmp/bin:$PATH"
 
@@ -110,19 +110,30 @@ rc=0; out=$(PATH="$tmp/tools" "$here/security-scan.sh" 7) || rc=$?
 check "no trivy" "$rc $out" "0 security scan skipped: trivy not installed"
 
 # the PR can't silence its own findings, inline
-repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:ignore:DS-TF' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y'; commit ignore; run
+repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:exp:2099-01-01:ignore:DS-TF' '#trivy:ws:default:ignore:DS-WS' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y' 'MISCONF DS-WS LOW w'; commit ignore; run
 check "inline ignore" "$rc $out" '0 security scan: trivy
 high · DS-NEW in Dockerfile: root
-low · DS-TF in Dockerfile: y'
+low · DS-TF in Dockerfile: y
+low · DS-WS in Dockerfile: w'
 
 # names trivy needs a pattern to read
-grep -qF -- '--file-patterns pip:requirements[^/]*\.txt --file-patterns dockerfile:(^|/)dockerfile$' "$tmp/calls" ||
+grep -qF -- '--file-patterns pip:(?i)requirements[^/]*\.txt --file-patterns dockerfile:(^|/)dockerfile$' "$tmp/calls" ||
   { echo "FAIL file patterns: $(cat "$tmp/calls")"; fail=1; }
 
 # a symlinked Dockerfile is scanned as the file it points to; a dangling one is left out
 repo; put docker/prod 'MISCONF DS-LINK LOW z'; ln -s docker/prod app.Dockerfile; ln -s nowhere gone.Dockerfile; commit link; run
 check "symlink" "$rc $out" '0 security scan: trivy
 low · DS-LINK in app.Dockerfile: z'
+
+# changing only a link's target changes the Dockerfile
+repo; put docker/prod 'FROM x'; ln -s docker/prod app.Dockerfile; commit link; git push -q origin HEAD:main
+put docker/prod 'MISCONF DS-TARGET HIGH root'; commit target; run
+check "link target" "$rc $out" '0 security scan: trivy
+high · DS-TARGET in app.Dockerfile: root'
+
+# an object git can't read is a failure, not a file to leave out
+repo; put Dockerfile 'FROM gone'; commit d; o=$(git rev-parse HEAD:Dockerfile); rm -f ".git/objects/${o:0:2}/${o:2}"; run
+check "unreadable object" "$rc $out" "1 failure: cannot read Dockerfile on the PR head"
 
 # the file sets quick-merge.sh shares
 check "deps" "$(printf 'go.mod\nsrc/a.go\nweb/Yarn.lock\ngradle.lockfile\n' | "$here/security-scan.sh" deps)" $'go.mod\nweb/Yarn.lock\ngradle.lockfile'

@@ -31,6 +31,13 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 fork=$(git merge-base "origin/$base" HEAD) || die "no merge base with origin/$base"
 changed=$(git -c core.quotePath=false diff --no-renames --name-only "$fork" HEAD) || die "cannot diff against origin/$base"
+# resolve REV:PATH: the object it names, symlinks followed
+resolve() { git cat-file --batch-check --follow-symlinks <<<"$1"; }
+# a link with a scanned name changes when its target does, though its name is not in the diff
+links=$(git -c core.quotePath=false ls-tree -r --full-tree HEAD | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
+while IFS= read -r f; do
+  [[ -z $f || $(resolve "HEAD:$f") == "$(resolve "$fork:$f")" ]] || changed+=$'\n'$f
+done <<<"$links"
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
 
@@ -38,20 +45,25 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 db=()
 # scan REV NAME LABEL: trivy's report on REV's manifests and Dockerfiles in $tmp/NAME.json
 scan() {
-  local f files oid type error rc=0 dir=$tmp/$2
+  local f files info oid type error rc=0 dir=$tmp/$2
   mkdir "$dir"
   # committed files only, and only these: no trivy.yaml or .trivyignore from the PR
   files=$(git -c core.quotePath=false ls-tree -r --full-tree --name-only "$1" | scanned) || die "cannot list the files on $3"
   while IFS= read -r f; do
     [[ -n $f ]] || continue
-    read -r oid type _ <<<"$(git cat-file --batch-check --follow-symlinks <<<"$1:$f")"
-    [[ $type == blob ]] || continue # a link that leads to no file in the repo
+    info=$(resolve "$1:$f") || die "cannot read $f on $3"
+    read -r oid type _ <<<"$info"
+    case "$oid $type" in
+      *" blob") ;;
+      dangling* | symlink* | loop* | notdir* | *" tree") continue ;; # a link to no file in the repo
+      *) die "cannot read $f on $3" ;;
+    esac
     mkdir -p "$dir/$(dirname "$f")"
     # no inline ignores either: on every side, so the sides stay comparable
-    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):ignore/\1:kept/g' >"$dir/$f" || die "cannot read $f on $3"
+    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):/\1-kept:/g' >"$dir/$f" || die "cannot read $f on $3"
   done <<<"$files"
   (cd "$dir" && trivy fs --scanners vuln,misconfig --misconfig-scanners dockerfile --include-dev-deps \
-    --file-patterns 'pip:requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \
+    --file-patterns 'pip:(?i)requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \
     --format json --no-progress --skip-version-check ${db[@]+"${db[@]}"} .) >"$dir.json" 2>"$dir.log" || rc=$?
   ((rc == 0)) || die "trivy failed on $3 (exit $rc)"
   jq -e .SchemaVersion "$dir.json" >/dev/null 2>&1 || die "trivy printed no report for $3"

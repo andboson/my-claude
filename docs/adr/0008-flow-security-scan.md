@@ -9,7 +9,7 @@ The verify stage reviews the diff and watches CI. Nothing looks for vulnerable d
 ## Decision
 
 - **Scanner: `trivy`.** One binary covers Go, npm and the other manifests quick merge knows, plus Dockerfile checks, and prints JSON a script can compare. The `cve-scanner` skill is an agent's reading, not repeatable, and not part of this plugin; `security-review` reviews code, not dependencies.
-- **`security-scan.sh` runs only** when the diff touches a dependency manifest, lockfile or Dockerfile. It scans only those files, as committed, so a PR can't bring its own `trivy.yaml` or `.trivyignore`. Inline `trivy:ignore` and `tfsec:ignore` comments are disarmed in the copies.
+- **`security-scan.sh` runs only** when the diff touches a dependency manifest, lockfile or Dockerfile. It scans only those files, as committed, so a PR can't bring its own `trivy.yaml` or `.trivyignore`. Inline `trivy:` and `tfsec:` comments, every ignore form, are disarmed in the copies.
 - **New means absent from the merge base and from the base branch's tip.** A finding is its file and ID (and package), counted. Versions and line numbers don't make it new.
 - **High and Critical block `flow/review`** until fixed. Lower ones are listed in the PR body.
 - **Acceptance is the maintainer merging the PR themselves**, over the failed status. Nothing the flow reads accepts a finding. A `security accept: <ID>` PR comment was tried and dropped: agents post with the maintainer's account, so an agent could write it and unblock itself, with only prose to stop it.
@@ -25,3 +25,4 @@ The verify stage reviews the diff and watches CI. Nothing looks for vulnerable d
 - `trivy` reads no manifest without versions (a `package.json` with no lockfile) and skips a corrupt lockfile silently.
 - A finding the maintainer would accept leaves `flow/review` at `failure`, so quick merge never offers that PR.
 - A PR that repairs or deletes a file trivy couldn't parse on the base fails too: that file has no baseline.
+- Quick merge goes by file name, so a change to only the target of a symlinked Dockerfile passes it; the scan still runs and a High or Critical finding fails `flow/review`.
