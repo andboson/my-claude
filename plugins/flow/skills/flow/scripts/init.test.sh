@@ -64,9 +64,9 @@ for f in AGENTS.md CLAUDE.md llms.md .cursorrules .github/copilot-instructions.m
   out=$("$here/init.sh"); has "pass steering: $f"
 done
 
-# quick merge: automatic when AGENTS.md or CLAUDE.md holds the exact setting line
+# quick merge: automatic when AGENTS.md or CLAUDE.md holds the exact setting line, CRLF or not
 for f in AGENTS.md CLAUDE.md; do
-  setup; printf 'src/ holds the code.\n\nflow quick merge: automatic\n' >"$f"
+  setup; printf 'src/ holds the code.\r\n\r\nflow quick merge: automatic\r\n' >"$f"  # CRLF too
   out=$("$here/init.sh"); has "pass quick merge: automatic"
 done
 setup; echo 'src/, and `flow quick merge: automatic`' >AGENTS.md

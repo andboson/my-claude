@@ -31,7 +31,7 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `project`: `../flow/scripts/init.sh link N` for an existing Project, or `../flow/scripts/init.sh create` for a new one named after the repo, with the five Status columns. Either caches the project, so `board.sh` no longer asks which.
    - `status`: `../flow/scripts/init.sh options` adds the missing columns, keeping existing ones and their cards.
    - `labels`: `../flow/scripts/init.sh labels` creates the missing ones and leaves the rest alone.
-   - `quick merge`, on "Merge automatically": say that flow will then merge every PR that passes quick merge without asking, and ask for a second yes. On it, append the line `flow quick merge: automatic` on its own, no backticks or bullet, to AGENTS.md if it exists, otherwise CLAUDE.md, otherwise a new AGENTS.md.
+   - `quick merge`, on "Merge automatically": say that flow will then merge every PR that passes quick merge without asking, and ask for a second yes. On it, append the line `flow quick merge: automatic` on its own, no backticks or bullet, to AGENTS.md if it exists, otherwise CLAUDE.md, otherwise a new AGENTS.md. Say that it takes effect once it is on the default branch.
 4. **Report** what changed, each skipped gap, and the `manual workflows` line as steps for the human: in the Project's Workflows settings, *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
 
 Done when every `fail` line, and the quick-merge question in `suggest` mode, has been put to the human, and each accepted fix is written.

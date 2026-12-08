@@ -3,8 +3,8 @@
 # draft, no changes requested, CI green, flow/review success on the head), a
 # small blast radius and a two-way door. Prints one "pass|fail <item>" line per
 # checklist item, then the head commit checked, the repo's quick-merge mode
-# ("mode: automatic" when AGENTS.md or CLAUDE.md holds the line
-# "flow quick merge: automatic", else "mode: suggest"), and "verdict: quick merge"
+# ("mode: automatic" when AGENTS.md or CLAUDE.md at the root of the base branch
+# holds the line "flow quick merge: automatic", else "mode: suggest"), and "verdict: quick merge"
 # or "verdict: needs review". Exits 0 either way.
 # With --merge, re-runs the checks and, only on a quick-merge verdict, merges the
 # checked head by the first method the repo allows that GitHub accepts: merge
@@ -18,7 +18,8 @@ set -euo pipefail
 
 if [[ ${1:-} == --merge ]]; then
   announce=""; [[ ${2:-} == --announce ]] && { announce=1; shift; }
-  m=${2:?usage: quick-merge.sh --merge [--announce] M}
+  (($# == 2)) || { echo "usage: quick-merge.sh --merge [--announce] M" >&2; exit 2; }
+  m=$2
   out=$("$0" "$m")
   grep -qx 'verdict: quick merge' <<<"$out" || { printf '%s\nNot merged.\n' "$out"; exit 1; }
   if [[ -n $announce ]] && ! grep -qx 'mode: automatic' <<<"$out"; then
@@ -30,18 +31,28 @@ if [[ ${1:-} == --merge ]]; then
      if .rebaseMergeAllowed then "rebase" else empty end] | join(" ")'); do
     # a ruleset (linear history, say) can refuse a method the repo allows: try the next
     if gh pr merge "$m" "--$method" --match-head-commit "$head"; then
-      pr=$(gh pr view "$m" --json mergeCommit,commits)
-      sha=$(jq -r .mergeCommit.oid <<<"$pr")
+      # the merge is done: nothing after this may fail the run
+      sha=$(gh pr view "$m" --json mergeCommit | jq -r '.mergeCommit.oid // ""') || sha=""
+      if [[ -z $sha ]]; then
+        # a merge queue takes the PR without merging it yet: nothing to announce
+        printf '#%s queued, not merged yet (--%s)\nmethod: %s\nmerge commit: none yet\n' "$m" "$method" "$method"; exit 0
+      fi
       case $method in
         merge) revert="git revert -m 1 $sha" ;;
         squash) revert="git revert $sha" ;;
-        # a rebase replays the PR's commits onto the base, the last one at $sha
-        # ponytail: gh lists at most 100 commits; past that the revert misses the oldest
-        rebase) revert="git revert $sha$(jq -r '[range(1; .commits | length) | " \($sha)~\(.)"] | join("")' --arg sha "$sha" <<<"$pr")" ;;
+        # a rebase replays the PR's non-merge commits onto the base, the last one at $sha
+        # ponytail: GitHub lists at most 250 PR commits, and a commit already on the
+        # base is dropped from the replay; either makes this revert miss or overshoot
+        rebase)
+          n=$(gh api --paginate "repos/{owner}/{repo}/pulls/$m/commits?per_page=100" \
+            --jq '.[] | select(.parents | length == 1) | .sha' | wc -l) || n=0
+          revert="git revert $sha"
+          for ((i = 1; i < n; i++)); do revert+=" $sha~$i"; done ;;
       esac
       printf '#%s merged (--%s)\nmethod: %s\nmerge commit: %s\nrevert: %s\n' "$m" "$method" "$method" "$sha" "$revert"
       if [[ -n $announce ]]; then
-        gh pr comment "$m" --body "Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on $head. Revert: $revert."
+        gh pr comment "$m" --body "Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on $head. Revert: $revert." \
+          || echo "warning: the merge announcement was not posted"
       fi
       exit 0
     fi
@@ -116,7 +127,7 @@ none "merging triggers no release or tag${release:+ (${release//$'\n'/, })}" . <
 fi
 
 echo "head: $(jq -r .headRefOid <<<"$pr")"
-root=$(git rev-parse --show-toplevel)
-if grep -qsxF 'flow quick merge: automatic' "$root/AGENTS.md" "$root/CLAUDE.md"; then
-  echo "mode: automatic"; else echo "mode: suggest"; fi
+# the setting counts only on the base branch, so a PR can't switch on its own merge
+settings=$(for f in AGENTS.md CLAUDE.md; do git show "origin/$base:$f" 2>/dev/null || true; done | tr -d '\r')
+if grep -qxF 'flow quick merge: automatic' <<<"$settings"; then echo "mode: automatic"; else echo "mode: suggest"; fi
 echo "verdict: $verdict"

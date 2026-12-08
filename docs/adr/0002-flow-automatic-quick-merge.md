@@ -14,7 +14,7 @@ With `automatic`, the line is the human's standing yes for PRs that pass quick m
 
 ### Why a line in the steering file
 
-It is in the repo, reviewed like any other change, and read by every session and every agent without a new config file. `quick-merge.sh` reads it, so the router gets the mode from the output it already reads to decide.
+It is in the repo, reviewed like any other change, and read by every session and every agent without a new config file. It counts only once merged: `quick-merge.sh` reads it from the PR's base branch, so a PR can't switch on its own merge. The router gets the mode from the output it already reads to decide.
 
 ### Why at once, with a comment
 
@@ -28,4 +28,4 @@ A delay adds a timer to an unattended flow for no extra check. Instead each auto
 
 - The merge gate is no longer human for every PR in an opted-in repo, only for those that fail a quick-merge check. A checklist gap now merges without a human look, so the checklists carry more weight.
 - Pickup merges before its guards, so the `awaiting-merge` WIP limit counts only what's left for the human.
-- Removing the line returns the repo to `suggest` at the next run.
+- Removing the line from the default branch returns the repo to `suggest` at the next run.
