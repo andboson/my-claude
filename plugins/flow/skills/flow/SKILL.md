@@ -45,7 +45,7 @@ Unattended, for a schedule: read `references/pickup.md` and follow it.
 
 ## `/flow init`
 
-Also `:init`, what OMP passes for `/flow:init`. Read [init](../init/SKILL.md) and follow it in full, not through the Skill tool.
+Also `:init` (OMP's `/flow:init`). Read [init](../init/SKILL.md) and follow it in full, not via the Skill tool, then stop.
 
 ## Choices
 
