@@ -23,6 +23,7 @@ case "\$1 \$2" in
   "pr merge") grep -qx -- "\$4" "$tmp/reject" 2>/dev/null && exit 1; echo "\$*" >"$tmp/merged" ;;
   "pr comment") [[ -e "$tmp/nocomment" ]] && exit 1; echo "\$*" >"$tmp/comment" ;;
   "api --paginate") jq -r "\${@: -1}" "$tmp/commits.json" ;;
+  "api graphql") jq -r '{data: {repository: {nameWithOwner: "o/r", defaultBranchRef: {name: "main"}, pullRequest: {baseRefName: (env.gqlbase // .baseRefName), closingIssuesReferences: {nodes: .closingIssuesReferences}}}}}' "$tmp/pr.json" | jq -r "\${@: -1}" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
@@ -42,7 +43,7 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
     --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --argjson cl "${closes:-[]}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
-      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: .})),
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: ., repository: {nameWithOwner: "o/r"}})),
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
       commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
@@ -182,6 +183,15 @@ rm -f "$tmp/moved"; printf 'flow quick merge: automatic\n' >AGENTS.md; onbase
 out=$("$script" --merge --announce 7) || { echo "FAIL --announce with closing issues:"; echo "$out"; fail=1; }
 moved "announce" $'3 Done\n4 Done'
 rm AGENTS.md; onbase
+# an issue of another repo the PR closes is not this board's: no move
+rm -f "$tmp/moved"; closes='[3]' pr 10 src/a.go
+jq '.closingIssuesReferences += [{number: 9, repository: {nameWithOwner: "o/other"}}]' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+out=$("$script" --merge 7) || { echo "FAIL cross-repo closing issue:"; echo "$out"; fail=1; }
+moved "cross-repo closing issue" "3 Done"
+# a PR into a branch other than the default closes no issue: no move
+rm -f "$tmp/moved"; closes='[3]' pr 10 src/a.go
+out=$(gqlbase=feat/base "$script" --merge 7) || { echo "FAIL non-default base:"; echo "$out"; fail=1; }
+moved "non-default base" ""
 # a PR that closes no issue: no move, no warning
 rm -f "$tmp/moved"; pr 10 src/a.go
 out=$("$script" --merge 7) && ! grep -q warning <<<"$out" || { echo "FAIL no closing issue:"; echo "$out"; fail=1; }

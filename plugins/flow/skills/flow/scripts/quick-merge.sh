@@ -53,7 +53,17 @@ if [[ ${1:-} == --merge ]]; then
       esac
       printf '#%s merged (--%s)\nmethod: %s\nmerge commit: %s\nrevert: %s\n' "$m" "$method" "$method" "$sha" "$revert"
       # the board's Item closed workflow may be off: move each closed issue's card here
-      if closes=$(gh pr view "$m" --json closingIssuesReferences | jq -r '.closingIssuesReferences[].number'); then
+      # gh pr view has no closingIssuesReferences before gh 2.6x: ask GraphQL; keep this repo's issues only,
+      # and none when the base isn't the default branch, since then merging closes no issue
+      # ponytail: first 50 closing issues only; paginate if a PR ever closes more
+      # shellcheck disable=SC2016  # $ in the quoted GraphQL and jq is theirs, not the shell's
+      if closes=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$m" -f query='
+        query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
+          nameWithOwner defaultBranchRef { name } pullRequest(number: $n) { baseRefName closingIssuesReferences(first: 50) {
+            nodes { number repository { nameWithOwner } } } } } }' \
+        --jq '.data.repository as $r | select($r.pullRequest.baseRefName == $r.defaultBranchRef.name)
+          | $r.pullRequest.closingIssuesReferences.nodes[]
+          | select(.repository.nameWithOwner == $r.nameWithOwner) | .number'); then
         for n in $closes; do
           "$(dirname "$0")/move.sh" "$n" Done || echo "warning: #$n's card was not moved to Done"
         done
