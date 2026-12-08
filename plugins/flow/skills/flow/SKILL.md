@@ -13,8 +13,8 @@ This file is the flow's single source of truth, with the `references/` files it 
 ## `/flow #N`
 
 1. **Evidence.** Fetch, then collect by command, not memory:
-   - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review;
-   - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read so unchanged text isn't read again.
+   - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review (no line: read it from the `board.tsv` this run wrote);
+   - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read.
 2. **State.** Derive the state from the evidence alone, using the [states table](#states). The card column is a claim to check, not evidence.
 3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
@@ -139,7 +139,7 @@ Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awa
 
 ## WIP limits
 
-Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new PRs). `shaping` ≤ 2.
+`awaiting-merge` ≤ 3 (full → no new PRs). `shaping` ≤ 2.
 
 ## Rules
 
@@ -160,6 +160,6 @@ Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pick
 
 A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Run from the repo, the scripts next to this file read and move it; they need `gh`'s `project` scope.
 
-- **`scripts/board.sh`**: a line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt` (if open), title; last line counts issues closed 7+ days ago.
+- **`scripts/board.sh`**: a line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt` (if open), title; last line counts clean issues closed 7+ days ago.
 
 The other scripts, differing column names, the cache and one-time setup: read `references/board.md` when a script errors, the columns differ, or setup or a retro needs it.

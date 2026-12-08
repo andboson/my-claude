@@ -4,7 +4,8 @@
 # (the order cards are dragged into within each column), and caches every item in board.tsv.
 # Cache columns: number state column labels prs issue_updated card_updated item_id title
 # Stdout drops item_id, shows card_updated only on open issues (- when closed), and folds
-# issues closed over 7 days ago into one trailing `closed: N older than 7 days` line.
+# issues closed over 7 days ago, card in Done and no open PR, into one trailing
+# `closed: N older than 7 days` line; other old closed issues print in full, to show drift.
 # prs: #PR:draft|ready|merged|closed:<ci rollup>:<review decision>
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -52,7 +53,9 @@ gh api graphql --paginate -F id="$(<"$dir/project")" -f query='
         \"#\(.number):\(if .state == \"OPEN\" then (if .isDraft then \"draft\" else \"ready\" end) else (.state | ascii_downcase) end):\(.commits.nodes[0].commit.statusCheckRollup.state // \"nochecks\" | ascii_downcase):\(.reviewDecision // \"-\" | ascii_downcase)\"]
         | join(\" \") | if . == \"\" then \"-\" else . end),
       .content.updatedAt, .updatedAt, .id, .content.title,
-      (if .content.state != \"OPEN\" and .content.closedAt != null and .content.closedAt < (now - 7 * 86400 | todate) then 1 else 0 end) ] | @tsv" |
+      (if .content.state != \"OPEN\" and .content.closedAt != null and .content.closedAt < (now - 7 * 86400 | todate)
+        and .status.name == \"Done\" and all(.content.closedByPullRequestsReferences.nodes[]; .state != \"OPEN\")
+        then 1 else 0 end) ] | @tsv" |
   awk -F'\t' -v OFS='\t' -v tsv="$dir/board.tsv" '
     BEGIN { printf "" >tsv }
     { print $1, $2, $3, $4, $5, $6, $7, $8, $9 >tsv }
