@@ -139,9 +139,9 @@ grep -qF 'AGENT-BRIEF.md` is trimmed' "$skills/triage/CREDITS.md" || { echo "FAI
 # #35: an agent loads andboson:pr once and reuses its rules; later git steps don't load it again
 has flow Rules 'load it once per agent, at the first such step, and reuse its rules'
 impl Start | grep -qF '`andboson:pr` (Skill tool, [once per agent](../flow/SKILL.md#rules))' || { echo "FAIL: implement's Start step doesn't load andboson:pr once"; fail=1; }
-impl "Hand over" | grep -qF 'with the `andboson:pr` rules loaded at Start' || { echo "FAIL: implement's Hand over step doesn't reuse andboson:pr"; fail=1; }
-impl "Hand over" | grep -qF '(Skill tool' && { echo "FAIL: implement's Hand over step loads andboson:pr again"; fail=1; }
+impl "Hand over" | grep -qF 'with the `andboson:pr` rules [already loaded](../flow/SKILL.md#rules)' || { echo "FAIL: implement's Hand over step doesn't reuse andboson:pr"; fail=1; }
+impl "Hand over" | grep -qF 'Skill tool' && { echo "FAIL: implement's Hand over step loads andboson:pr again"; fail=1; }
 brief verify-agent.md | grep -qF 'load it once and reuse its rules on later pushes' || { echo "FAIL: verify-agent's brief doesn't load andboson:pr once"; fail=1; }
-[[ $(brief verify-agent.md | grep -o 'Skill tool' | wc -l) == 2 ]] || { echo "FAIL: verify-agent's brief calls the Skill tool more than twice (review and andboson:pr)"; fail=1; }
+[[ $(brief verify-agent.md | grep -o 'Skill tool' | wc -l) == 2 ]] || { echo "FAIL: verify-agent's brief doesn't call the Skill tool exactly twice (review and andboson:pr)"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
