@@ -44,5 +44,35 @@ check "sweep with nothing left" test -z "$("$sh" sweep)"
 check "no stale registrations" test "$(git worktree list | wc -l)" = 1
 check "exclude written once" test "$(grep -c 'claude/worktrees' .git/info/exclude)" = 1
 
+# a clean detached worktree with a commit on no branch is unfinished work
+c=$("$sh" add 6); git -C "$c" commit -q --allow-empty -m wip
+check "remove keeps unreferenced commits" bash -c '! "$1" remove 6' _ "$sh"
+check "sweep keeps unreferenced commits" grep -qF "dirty 6 $c" <<<"$("$sh" sweep)"
+check "still there" test -d "$c"
+check "sweep removes it once done" grep -qx 'removed 6' <<<"$("$sh" sweep 6)"
+
+u=$("$sh" add 7); echo wip >"$u/wip"
+git config status.showUntrackedFiles no
+check "hidden untracked files still refuse removal" bash -c '! "$1" remove 7' _ "$sh"
+git config --unset status.showUntrackedFiles
+check "untracked file survives" test -f "$u/wip"
+
+# a leftover without .git would otherwise resolve to the user's checkout
+rm "$u/.git"
+check "add refuses a non-worktree with files" bash -c '! "$1" add 7' _ "$sh"
+"$sh" add 8 >/dev/null
+out=$("$sh" sweep)
+check "sweep keeps the leftover's files" test -f "$u/wip"
+check "sweep goes on past it" grep -qx 'removed 8' <<<"$out"
+check "checkout's files not listed" bash -c '! grep -qF untracked <<<"$1"' _ "$out"
+check "sweep removes a done leftover" grep -qx 'removed 7' <<<"$("$sh" sweep 7)"
+mkdir .claude/worktrees/flow-9
+check "add replaces an empty leftover" test "$(git -C "$("$sh" add 9)" rev-parse --show-toplevel)" = "$tmp/repo/.claude/worktrees/flow-9"
+
+d=$("$sh" add 10); git worktree lock "$d"; "$sh" add 11 >/dev/null
+out=$("$sh" sweep 10)
+check "a failed removal is reported" grep -qF "dirty 10 $d" <<<"$out"
+check "and doesn't stop the sweep" grep -qx 'removed 11' <<<"$out"
+
 ((fail)) || echo "all tests passed"
 exit "$fail"

@@ -28,7 +28,7 @@ To pick up `ready` cards on a schedule, run pickup from `/loop`, one loop per cl
 
 `/loop 1h /flow:flow pickup` still works.
 
-A worktree is removed once its build and review are over, and each run sweeps leftovers. One that holds uncommitted work on an unfinished issue is kept; the report or the `Blocked:` comment names it. Remove it with `git worktree remove` before working on that branch yourself. See [ADR 0004](../../../../docs/adr/0004-flow-pickup-worktree.md).
+A worktree is removed once its build and review are over, and each run sweeps leftovers. One that holds uncommitted work (or a commit on no branch) on an unfinished issue is kept; the report or the `Blocked:` comment names it. Remove it with `git worktree remove` before working on that branch yourself. See [ADR 0004](../../../../docs/adr/0004-flow-pickup-worktree.md).
 
 `/loop` runs only while that session stays open, and the verify agents it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 

@@ -12,8 +12,8 @@ Pickup builds and verifies each card in a git worktree, `.claude/worktrees/flow-
 
 - **Location.** Inside the repo, so agents can work there without leaving the session's folders. `worktree.sh` ignores it through `.git/info/exclude`, so nothing is committed.
 - **Plain `git worktree`,** not Claude Code's agent isolation: other harnesses run the flow, and the verify agent needs the build's path.
-- **Removal.** When the build ends without a PR, and when the verify agent reports. Each run also sweeps every clean worktree, and a done issue's even with leftover files, since its work is merged.
-- **Kept.** Uncommitted work on an unfinished issue is never deleted. A later build of that card reuses the worktree.
+- **Removal.** When the build ends without a PR, and when the verify agent reports. Each run with no agent still running also sweeps every worktree that holds no work, even when it then skips, and a done issue's even with leftover files, since its work is merged.
+- **Kept.** Uncommitted work, or a commit on no branch, on an unfinished issue is never deleted. A later build of that card reuses the worktree.
 - **Router builds** (`/flow`) stay in the checkout: someone is there to see them.
 
 ## Consequences
