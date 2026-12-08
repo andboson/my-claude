@@ -75,15 +75,38 @@ has "$tmp/prompt" '+stop the widget'; lacks "$tmp/prompt" unrelated
 # a clean review phrased loosely is still clean, as retro.sh reads it
 for a in None '**None.**' ' none. '; do answer "$a"; run; check "loose [$a]" "$rc $out" $'0 review: reviewer\nNone.'; done
 
+# a colon instead of the dot is still a finding, not a clean review
+answer $'Out of scope:\nNone.\n**major**: crashes\n**Nit:** name\n'; run
+check "colon" "$rc $out" $'0 review: reviewer\nmajor · crashes\nnit · name'
+
+# the user's diff settings don't change what the reviewer reads
+git config diff.external true; git config color.ui always; answer 'None.'; run
+has "$tmp/prompt" '+stop the widget'
+git config --unset diff.external; git config --unset color.ui
+
 # every failure: a reason, exit 1, no findings
 bad() { answer "$2" "${3:-0}"; run; check "$1" "$rc $out" "1 failure: $4"; }
 bad "exit status" 'major · x' 3 'review command reviewer failed (exit 3)'
 bad "empty output" '' 0 'review command reviewer printed nothing'
+bad "early kill" 'None.' 137 'review command reviewer failed (exit 137)'
 bad "unparseable" $'Looks good to me!\n' 0 'review command reviewer printed neither a finding nor None.'
 printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"
 bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
 has "$tmp/limit" ' 600 bash -c reviewer'
 rm "$tmp/bin/timeout"
+
+# env assignments stay out of the published name
+repo 'flow review command: KEY="a b" MODE=x reviewer'
+answer 'None.'; run
+check "env name" "$rc $out" $'0 review: reviewer\nNone.'
+
+# a single-branch clone has no origin/main yet; AGENTS.md may be a symlink
+repo "$on"
+git checkout -q main; git mv AGENTS.md CLAUDE.md; ln -s CLAUDE.md AGENTS.md; commit link; git push -q origin main
+git checkout -q feat; git push -q origin feat
+git config remote.origin.fetch '+refs/heads/feat:refs/remotes/origin/feat'; git update-ref -d refs/remotes/origin/main
+run
+check "single-branch, symlink" "$rc $out" $'0 review: reviewer\nNone.'
 
 # nothing to review, or no brief: never a clean review
 git checkout -q main; answer 'None.'; run
