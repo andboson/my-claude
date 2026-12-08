@@ -69,6 +69,12 @@ ref verify-agent.md 'record and post its findings as in step 3'
 for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
+# #14: the verify agent scans dependency and Dockerfile changes
+ref verify-agent.md '`<flow-scripts>/security-scan.sh M`'
+ref verify-agent.md '`security scan skipped: trivy not installed`'
+ref verify-agent.md 'unless its line ends `accepted by <login>`'
+ref verify-agent.md '`medium`, `low` and `unknown` ones never block'
+ref verify-agent.md 'never report the scan as clean'
 # #12: `/flow stats` runs the script and stops; its flags and report are described in the board reference
 has flow '`/flow stats`' '`scripts/stats.sh [--since YYYY-MM-DD]`'
 has flow '`/flow stats`' 'then stop'
@@ -163,5 +169,8 @@ for t in "$hints" 'check that each named symbol still lives there' 'search for i
   impl Build | grep -qF -- "$t" || { echo "FAIL: implement's Build step lacks: $t"; fail=1; }
 done
 ls "$repo"/docs/adr/*-flow-brief-code-hints.md >/dev/null 2>&1 || { echo "FAIL: no ADR for brief code hints"; fail=1; }
+# #14: the security scan's decision is recorded and the README lists the script
+grep -qF 'trivy not installed' "$repo"/docs/adr/*-flow-security-scan.md || { echo "FAIL: no ADR for the security scan"; fail=1; }
+grep -qF '| `security-scan.sh M` |' "$skills/flow/README.md" || { echo "FAIL: flow's README scripts table lacks security-scan.sh"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail

@@ -92,7 +92,7 @@ The merge of a PR the agent may run on the human's pick, allowed only when the P
 `suggest` (the default: flow offers the merge) or `automatic` (flow merges every PR that passes quick merge and comments on it). Set to `automatic` by the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md; that line is the human's standing yes.
 
 **Blast radius**:
-How much could break before anyone notices, judged by what a PR touches (CI config, dependencies, migrations), not its size.
+How much could break before anyone notices, judged by what a PR touches (CI config, dependencies, Dockerfiles, migrations), not its size.
 
 **Two-way door**:
 A PR a single revert fully undoes: no breaking change, no migration, no release triggered by the merge.

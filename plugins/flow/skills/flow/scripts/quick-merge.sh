@@ -128,8 +128,13 @@ if [[ $(jq '.changedFiles == (.files | length)' <<<"$pr") != true ]]; then
 fi
 none "no CI config changed" \
   '^\.github/|(^|/)(\.gitlab-ci\.yml|\.circleci/|\.travis\.yml|Jenkinsfile|azure-pipelines\.yml|\.buildkite/)' -i <<<"$files"
-none "no dependency manifest or lockfile changed" \
-  '(^|/)(go\.(mod|sum)|package\.json|[^/]*lock[^/]*\.(json|yaml|yml|toml)|[^/]*\.lock|Cargo\.toml|pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|composer\.json|pom\.xml|build\.gradle[^/]*)$' -i <<<"$files"
+# the same file sets the security scan runs on
+scan=$(dirname "$0")/security-scan.sh
+# assigned first: a filter that fails inside a here-string would pass its item
+deps=$("$scan" deps <<<"$files") || deps="filter failed"
+none "no dependency manifest or lockfile changed" . <<<"$deps"
+docker=$("$scan" dockerfiles <<<"$files") || docker="filter failed"
+none "no Dockerfile changed" . <<<"$docker"
 none "no migration files" 'migrat' -i <<<"$files"
 
 echo "Two-way door"

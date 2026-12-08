@@ -4,7 +4,7 @@ set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/repo" "$tmp/scripts"
-cp "$src/quick-merge.sh" "$tmp/scripts/"; script=$tmp/scripts/quick-merge.sh
+cp "$src/quick-merge.sh" "$src/security-scan.sh" "$tmp/scripts/"; script=$tmp/scripts/quick-merge.sh
 # stub move.sh: logs each move to $tmp/moved; refuses the issues listed in $tmp/nomove
 cat >"$tmp/scripts/move.sh" <<EOF
 #!/usr/bin/env bash
@@ -86,6 +86,15 @@ grep -q 'changed lines' <<<"$out" && { echo "FAIL size line printed:"; echo "$ou
 pr 10 .github/workflows/ci.yml;                  expect "needs review" "no CI config changed"
 pr 10 go.sum;                                    expect "needs review" "no dependency manifest"
 pr 10 web/pnpm-lock.yaml;                        expect "needs review" "no dependency manifest"
+for f in Dockerfile Dockerfile.prod docker/app.Dockerfile Containerfile; do
+  pr 10 "$f";                                    expect "needs review" "no Dockerfile changed"
+done
+pr 10 docs/dockerfile-notes.md;                  expect "quick merge"
+# a file-set filter that can't run fails its items, never passes them
+chmod -x "$tmp/scripts/security-scan.sh"
+pr 10 go.sum 2>/dev/null;                        expect "needs review" "no dependency manifest" 2>/dev/null
+expect "needs review" "no Dockerfile changed" 2>/dev/null
+chmod +x "$tmp/scripts/security-scan.sh"
 pr 10 db/migrations/001_init.sql;                expect "needs review" "no migration files"
 pr 10 db/schema.sql;                             expect "needs review" "no data or schema migration"
 title='feat(api)!: drop v1' pr 10 src/a.go;      expect "needs review" "not a breaking change"
