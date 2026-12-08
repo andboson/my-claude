@@ -19,9 +19,7 @@ deps() { grep -iE '(^|/)(go\.(mod|sum)|package\.json|[^/]*lock[^/]*\.(json|yaml|
 # case matters here, so that docs/dockerfile.md is not a Dockerfile; *.dockerignore
 # is BuildKit's ignore file
 dockerfiles() { grep -E '(^|/)(Dockerfile(\.[^/]*)?|dockerfile|[^/]*\.[Dd]ockerfile|Containerfile)$' | grep -v '\.dockerignore$' || true; }
-# git quotes a path holding ", \ or a control character; unquoted here so it still matches,
-# and the scan then fails on it instead of leaving it out
-scanned() { local paths; paths=$(sed -E 's/^"(.*)"$/\1/'); { deps <<<"$paths"; dockerfiles <<<"$paths"; } }
+scanned() { local paths; paths=$(cat); { deps <<<"$paths"; dockerfiles <<<"$paths"; } }
 case ${1:-} in deps | dockerfiles) "$1"; exit ;; esac
 (($# == 1)) || { echo "usage: security-scan.sh M" >&2; exit 2; }
 m=$1
@@ -32,19 +30,28 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 fork=$(git merge-base "origin/$base" HEAD) || die "no merge base with origin/$base"
-changed=$(git -c core.quotePath=false diff --no-renames --name-only "$fork" HEAD) || die "cannot diff against origin/$base"
-# target REV:PATH: the object it leads to, symlinks followed, or "none". git's answer
-# for a link that leads nowhere repeats REV, so it can't be compared as is
+# -z: git quotes odd names otherwise, and a quoted name matches no filter
+changed=$(git diff -z --no-renames --name-only "$fork" HEAD | tr '\0' '\n') || die "cannot diff against origin/$base"
+# target REV:PATH: the object it leads to, symlinks followed; "none" for a link that
+# leads nowhere, "missing" for no such object. git's answer repeats REV in both, so it
+# can't be compared as is
 target() {
   local info
   info=$(git cat-file --batch-check --follow-symlinks <<<"$1") || return
   info=${info%%$'\n'*}
-  case $info in *" blob "* | *" tree "*) echo "${info%% *}" ;; *) echo none ;; esac
+  case $info in
+    *" blob "* | *" tree "*) echo "${info%% *}" ;;
+    *" missing") echo missing ;;
+    *) echo none ;;
+  esac
 }
 # a link with a scanned name changes when its target does, though its name is not in the diff
-links=$(git -c core.quotePath=false ls-tree -r --full-tree HEAD | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
+links=$(git ls-tree -r -z --full-tree HEAD | tr '\0' '\n' | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
 while IFS= read -r f; do
-  [[ -z $f || $(target "HEAD:$f") == "$(target "$fork:$f")" ]] || changed+=$'\n'$f
+  [[ -n $f ]] || continue
+  now=$(target "HEAD:$f") || die "cannot read $f on the PR head"
+  # an unreadable target is scanned too, and fails there
+  [[ $now != missing && $now == "$(target "$fork:$f")" ]] || changed+=$'\n'$f
 done <<<"$links"
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
@@ -56,7 +63,7 @@ scan() {
   local f files mode oid error rc=0 dir=$tmp/$2
   mkdir "$dir"
   # committed files only, and only these: no trivy.yaml or .trivyignore from the PR
-  files=$(git -c core.quotePath=false ls-tree -r --full-tree --name-only "$1" | scanned) || die "cannot list the files on $3"
+  files=$(git ls-tree -r -z --full-tree --name-only "$1" | tr '\0' '\n' | scanned) || die "cannot list the files on $3"
   while IFS= read -r f; do
     [[ -n $f ]] || continue
     read -r mode _ oid _ <<<"$(git ls-tree --full-tree "$1" -- "$f")"
@@ -65,6 +72,7 @@ scan() {
       120000)
         oid=$(target "$1:$f") || die "cannot read $f on $3"
         [[ $oid != none ]] || continue # a link to no file in the repo
+        [[ $oid != missing ]] || die "cannot read $f on $3"
         [[ $(git cat-file -t "$oid") == blob ]] || continue # a link to a directory
         ;;
       160000) continue ;; # a submodule, not a file
@@ -72,7 +80,7 @@ scan() {
     esac
     mkdir -p "$dir/$(dirname "$f")"
     # no inline ignores either: on every side, so the sides stay comparable
-    git cat-file blob "$oid" | sed -E '/#|\/\//s/(trivy|tfsec):/\1-kept:/g' >"$dir/$f" || die "cannot read $f on $3"
+    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):([^[:space:]]*ignore)/\1-kept:\2/g' >"$dir/$f" || die "cannot read $f on $3"
   done <<<"$files"
   (cd "$dir" && trivy fs --scanners vuln,misconfig --misconfig-scanners dockerfile --include-dev-deps \
     --file-patterns 'pip:(?i)requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \

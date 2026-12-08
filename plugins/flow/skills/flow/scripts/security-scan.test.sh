@@ -27,7 +27,7 @@ grep -rqx ERROR . && printf '2026-01-01T00:00:00Z\tERROR\t[dockerfile scanner] F
 find . -type f | sed 's|^\./||' | sort | while read -r f; do
   jq -Rn --arg t "\$f" '[inputs | split(" ")] as \$l | {Target: \$t,
     Vulnerabilities: [\$l[] | select(.[0] == "VULN") | {VulnerabilityID: .[1], PkgName: .[2], InstalledVersion: .[3], Severity: .[4], FixedVersion: "9.9"}],
-    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | select(.[1] as \$id | any(\$l[]; .[0] | test("^#(trivy|tfsec):((exp|ws):[^:]+:)?ignore:" + \$id + "\$")) | not) | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
+    Misconfigurations: [\$l[] | select(.[0] == "MISCONF") | select(.[1] as \$id | any(\$l[][]; test("(trivy|tfsec):([^ ]*:)?ignore:" + \$id + "\$")) | not) | {ID: .[1], Severity: .[2], Status: "FAIL", Message: (.[3:] | join(" "))}]}' <"\$f"
 done | jq -s '{SchemaVersion: 2, Results: .}'
 EOF2
 chmod +x "$tmp/bin/"*
@@ -110,9 +110,10 @@ rc=0; out=$(PATH="$tmp/tools" "$here/security-scan.sh" 7) || rc=$?
 check "no trivy" "$rc $out" "0 security scan skipped: trivy not installed"
 
 # the PR can't silence its own findings, inline
-repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:exp:2099-01-01:ignore:DS-TF' '#trivy:ws:default:ignore:DS-WS' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y' 'MISCONF DS-WS LOW w'; commit ignore; run
+repo; put Dockerfile 'MISCONF DS-OLD HIGH no user' '#trivy:ignore:DS-NEW' '#tfsec:exp:2099-01-01:ignore:DS-TF' '#trivy:ws:default:ignore:DS-WS' 'RUN true trivy:foo:ignore:DS-RUNLINE' 'MISCONF DS-RUNLINE LOW r' 'MISCONF DS-NEW HIGH root' 'MISCONF DS-TF LOW y' 'MISCONF DS-WS LOW w'; commit ignore; run
 check "inline ignore" "$rc $out" '0 security scan: trivy
 high · DS-NEW in Dockerfile: root
+low · DS-RUNLINE in Dockerfile: r
 low · DS-TF in Dockerfile: y
 low · DS-WS in Dockerfile: w'
 
@@ -141,11 +142,12 @@ mkdir deps.lock; put Dockerfile.new 'MISCONF DS-SUB LOW s'; git add Dockerfile.n
 check "submodule" "$rc $out" '0 security scan: trivy
 low · DS-SUB in Dockerfile.new: s'
 
-# a path git quotes is never silently left out
-repo; put 'a"b/Dockerfile' 'MISCONF DS-Q HIGH q'; commit quoted; run
-check "quoted path" "$rc $out" '1 failure: cannot read a\"b/Dockerfile on the PR head'
+# a name git would quote is scanned like any other
+repo; put 'a"b\c/Dockerfile' 'MISCONF DS-Q HIGH q'; commit quoted; run
+check "quoted path" "$rc $out" '0 security scan: trivy
+high · DS-Q in a"b\c/Dockerfile: q'
 
-# only comments are rewritten: an image named trivy stays itself
+# only ignore markers are rewritten: an image named trivy stays itself
 repo; put Dockerfile 'MISCONF DS-IMG LOW FROM aquasec/trivy:latest'; commit img; run
 check "image name" "$rc $out" '0 security scan: trivy
 low · DS-IMG in Dockerfile: FROM aquasec/trivy:latest'
@@ -153,6 +155,8 @@ low · DS-IMG in Dockerfile: FROM aquasec/trivy:latest'
 # an object git can't read is a failure, not a file to leave out
 repo; put Dockerfile 'FROM gone'; commit d; o=$(git rev-parse HEAD:Dockerfile); rm -f ".git/objects/${o:0:2}/${o:2}"; run
 check "unreadable object" "$rc $out" "1 failure: cannot read Dockerfile on the PR head"
+repo; put docker/prod 'FROM gone'; ln -s docker/prod app.Dockerfile; commit d; o=$(git rev-parse HEAD:docker/prod); rm -f ".git/objects/${o:0:2}/${o:2}"; run
+check "unreadable link target" "$rc $out" "1 failure: cannot read app.Dockerfile on the PR head"
 
 # the file sets quick-merge.sh shares
 check "deps" "$(printf 'go.mod\nsrc/a.go\nweb/Yarn.lock\ngradle.lockfile\n' | "$here/security-scan.sh" deps)" $'go.mod\nweb/Yarn.lock\ngradle.lockfile'
