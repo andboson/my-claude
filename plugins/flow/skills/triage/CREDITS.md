@@ -1,6 +1,6 @@
 # Credits
 
-Forked from the [`triage`](https://github.com/mattpocock/skills/tree/main/skills/engineering/triage) skill by Matt Pocock (AI Hero), at commit `f3fc563` (2026-10-07). Changed: model-invocable, driven by the flow defined in `../flow/SKILL.md`. Adds the silent-decisions check; PR triage dropped. `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` are copied unchanged; where they name the `ready-for-agent` label, the flow's `ready` state (Todo column) applies.
+Forked from the [`triage`](https://github.com/mattpocock/skills/tree/main/skills/engineering/triage) skill by Matt Pocock (AI Hero), at commit `f3fc563` (2026-10-07). Changed: model-invocable, driven by the flow defined in `../flow/SKILL.md`. Adds the silent-decisions check; PR triage dropped. `AGENT-BRIEF.md` is trimmed to its principles and template, with the PR case folded into one sentence, its examples dropped, and `ready-for-agent` renamed to the flow's `ready` state. `OUT-OF-SCOPE.md` is copied unchanged, except that its triage check reads only the records whose names match.
 
 Published under the MIT License:
 
