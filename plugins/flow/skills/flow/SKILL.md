@@ -1,6 +1,6 @@
 ---
 name: flow
-description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its card, checks the exit criterion, offers the next transitions and runs the one you pick, until you stop. With no issue, shows what waits on you. With `pickup`, runs pickup. With `init`, sets the repo up.
+description: Runs the issue-to-merge flow defined here. Reads an issue's real state, fixes its card, checks the exit criterion, offers the next transitions and runs the one you pick, until you stop. With no issue, shows what waits on you. With `pickup`, runs pickup. With `init`, sets the repo up. With `stats`, reports.
 disable-model-invocation: true
 ---
 
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 You are a **router**: you read state, keep the board honest, offer the human the transitions open from that state, and run the one they pick. Then route again, until they stop or the next step is one only they can start.
 
-This file is the flow's single source of truth, with the `references/` files it names: [The flow](#the-flow) below defines states, gates and rules for every repo. Repos carry no flow files.
+This file is the flow's single source of truth, with the `references/` files it names: [The flow](#the-flow) defines states, gates and rules for every repo. Repos carry no flow files.
 
 ## `/flow #N`
 
@@ -30,7 +30,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 ## `/flow` with no issue
 
-Run `scripts/board.sh` once and report from its lines alone (no issue text needed), in board order within each group. **Priority is board order**: the order the human drags cards into a column, as `board.sh` prints them. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
+Run `scripts/board.sh` once and report from its lines alone, in board order per group. **Priority is board order**: the order the human drags cards into a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
 1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
@@ -46,6 +46,10 @@ Unattended: read [pickup](../pickup/SKILL.md) and follow it in full, not via the
 ## `/flow init`
 
 Also `:init` (OMP's `/flow:init`). Read [init](../init/SKILL.md) and follow it in full, not via the Skill tool, then stop.
+
+## `/flow stats`
+
+Run `scripts/stats.sh [--since YYYY-MM-DD]`, show its report, then stop.
 
 ## Choices
 
@@ -98,7 +102,7 @@ Next: add the AC to PR #37's body
 
 Then the question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
-Keep to that shape; detail only failed checks. Outside a confirmed run, change nothing but card positions.
+Keep that shape; detail only failed checks. Outside a confirmed run, change nothing but card positions.
 
 # The flow
 
@@ -162,4 +166,4 @@ A GitHub Project (v2) the repo's issues are on, with a single-select `Status` fi
 
 - **`scripts/board.sh`**: a line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt` (if open), title; last line counts clean issues closed 7+ days ago.
 
-The other scripts, differing column names, the cache and one-time setup: read `references/board.md` when a script errors, the columns differ, or setup or a retro needs it.
+Other scripts, columns, cache, setup: read `references/board.md` when a script errors, columns differ, or setup or a retro needs it.

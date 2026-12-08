@@ -9,6 +9,7 @@ Paths like `scripts/…` are relative to the flow skill directory, one level up 
 - **`scripts/move.sh N "<column>"`**: moves the card. An open issue of the repo with no card is added to the board first, and it says so; a closed issue, a PR or an unknown number is refused. An unknown column prints the real ones.
 - **Different column names**: ask the human once how they map to the states, and use that for the session.
 - **`scripts/retro.sh [DAYS]`**: the evidence `flow:retro` reads: merged PRs' `Review findings`, `Blocked:` issue comments and human review comments in the window.
+- **`scripts/stats.sh [--since YYYY-MM-DD]`**: `/flow stats`. For issues closed as completed in the window (default 4 weeks): median, total and count per stage (refining, ready, building, verifying, awaiting merge; `-` = no data), `Blocked:` comments, completed issues per ISO week. Changes nothing on GitHub. See [ADR 0007](../../../../../docs/adr/0007-flow-stats-data-sources.md).
 
 ## Cache
 
