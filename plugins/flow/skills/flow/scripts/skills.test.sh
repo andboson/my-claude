@@ -45,6 +45,12 @@ fm | grep -q '^description: .' || { echo "FAIL: pickup's frontmatter lacks a des
 for t in '`../flow/scripts/quick-merge.sh --merge --announce M`' 'Never with a question that blocks' '"Stop pickup" button' '`stop pickup`' 'delete the one whose prompt runs pickup'; do
   grep -qF -- "$t" "$pk" || { echo "FAIL: pickup lacks: $t"; fail=1; }
 done
+# #64: pickup builds in its own worktree, sweeps them, and ignores the checkout's state
+for t in 'in a git worktree of its own' '`../flow/scripts/worktree.sh add N [branch]`' '`../flow/scripts/worktree.sh remove N`' '`../flow/scripts/worktree.sh sweep N…`' 'Work only in `<worktree>`'; do
+  grep -qF -- "$t" "$pk" || { echo "FAIL: pickup lacks: $t"; fail=1; }
+done
+! grep -qF 'working tree has uncommitted changes' "$pk" || { echo "FAIL: pickup still skips on a dirty checkout"; fail=1; }
+[[ -x $skills/flow/scripts/worktree.sh ]] || { echo "FAIL: worktree.sh is missing"; fail=1; }
 has flow '`/flow pickup`' '](../pickup/SKILL.md)'
 grep -qF '/loop 1h /flow:pickup' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: /loop 1h /flow:pickup"; fail=1; }
 # #51: an external review command replaces the built-in review, with no fallback, and init offers it

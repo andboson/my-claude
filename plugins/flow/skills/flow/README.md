@@ -14,19 +14,21 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
 | `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
 | `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
-| `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
+| `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent, in its own git worktree, and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
 After a session has worked on one issue, with none of its agents still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. Where the app can't (plain CLI, a pinned or Remote Control session), type `/clear`.
 
-To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you don't work in, since the build agent switches branches:
+To pick up `ready` cards on a schedule, run pickup from `/loop`, one loop per clone. It builds in a worktree under `.claude/worktrees/`, so you can keep working in your checkout:
 
 ```
 /loop 1h /flow:pickup
 ```
 
 `/loop 1h /flow:flow pickup` still works.
+
+A worktree is removed once its build and review are over, and each run sweeps leftovers. One that holds uncommitted work (or a commit on no branch) on an unfinished issue is kept; the report or the `Blocked:` comment names it. Remove it with `git worktree remove` before working on that branch yourself. See [ADR 0004](../../../../docs/adr/0004-flow-pickup-worktree.md).
 
 `/loop` runs only while that session stays open, and the verify agents it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 
@@ -130,6 +132,7 @@ Priority is the order of cards within each column, as you drag them on the board
 | `move.sh N "Column"` | Moves a card in one call |
 | `init.sh [projects\|link N\|create\|options\|labels]` | `/flow:init`'s audit, read-only; with an argument, fixes one board gap |
 | `review.sh N M` | The verify agent's external review: runs the repo's review command on the brief and the diff, prints its findings; `review: built-in` when none is set |
+| `worktree.sh add N [branch]\|remove N\|sweep [N...]` | Pickup's worktrees: creates one, removes it, sweeps finished ones |
 | `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
 
 The cache lives in the clone's git directory (`.git/andboson-flow/`). Git never commits it, and worktrees share it. The board, CI and review are always fetched live.
