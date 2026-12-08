@@ -27,6 +27,9 @@ has flow Gates '`flow quick merge: automatic`'
 has flow Authorization 'automatic mode'
 ref quick-merge.md '`scripts/quick-merge.sh --merge --announce M`'
 ref quick-merge.md 'Merged automatically by flow'
+# #70: running pickup is a standing yes for small-lane quick-merge PRs
+ref quick-merge.md '`scripts/quick-merge.sh --merge --pickup M`'
+has flow Gates 'running pickup gives one for small-lane PRs'
 has flow '`/flow` with no issue' '`scripts/quick-merge.sh --merge --announce M`'
 # #37: `/flow init` reaches init through the router where `/flow:init` can't; the link check below skips targets outside flow/, so check the file here
 has flow '`/flow init`' '`:init`'
@@ -42,7 +45,7 @@ for t in 'name: pickup' 'disable-model-invocation: true'; do
   fm | grep -qx -- "$t" || { echo "FAIL: pickup's frontmatter lacks: $t"; fail=1; }
 done
 fm | grep -q '^description: .' || { echo "FAIL: pickup's frontmatter lacks a description"; fail=1; }
-for t in '`../flow/scripts/quick-merge.sh --merge --announce M`' 'Never with a question that blocks' '"Stop pickup" button' '`stop pickup`' 'delete the one whose prompt runs pickup'; do
+for t in '`../flow/scripts/quick-merge.sh --merge --announce M`' '`../flow/scripts/quick-merge.sh --merge --pickup M`' 'in either mode' 'Never with a question that blocks' '"Stop pickup" button' '`stop pickup`' 'delete the one whose prompt runs pickup'; do
   grep -qF -- "$t" "$pk" || { echo "FAIL: pickup lacks: $t"; fail=1; }
 done
 # #64: pickup builds in its own worktree, sweeps them, and ignores the checkout's state

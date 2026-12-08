@@ -177,6 +177,14 @@ if "$script" --merge 7 --announce 2>/dev/null; then echo "FAIL took --announce a
 # suggest mode: --announce refuses before merging
 rm -f CLAUDE.md "$tmp/merged" "$tmp/comment"; onbase; pr 10 src/a.go
 if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged in suggest mode"; fail=1; fi
+# #70: --pickup merges and comments in suggest mode too, and still refuses a needs-review PR
+rm -f "$tmp/merged" "$tmp/comment"
+out=$("$script" --merge --pickup 7) && [[ -e $tmp/merged ]] || { echo "FAIL --pickup did not merge in suggest mode:"; echo "$out"; fail=1; }
+[[ $(<"$tmp/comment") == "pr comment 7 --body Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on abc123. Revert: git revert def456." ]] \
+  || { echo "FAIL --pickup announcement: $(<"$tmp/comment")"; fail=1; }
+rm -f "$tmp/merged" "$tmp/comment"; pr 10 go.sum
+if "$script" --merge --pickup 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL --pickup merged a needs-review PR"; fail=1; fi
+pr 10 src/a.go
 
 # after a merge, each issue the PR closes has its card moved to Done
 echo '{"mergeCommitAllowed":true,"squashMergeAllowed":false,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
