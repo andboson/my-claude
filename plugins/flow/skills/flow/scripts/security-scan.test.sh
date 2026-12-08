@@ -159,6 +159,8 @@ repo; put $'a\nb' x; commit odd; git push -q origin HEAD:main; put src/a.go 'pac
 check "unrelated newline name" "$rc $out" "0 security scan: nothing to scan"
 repo; mkdir $'a\nb'; put docker/mod x; ln -s ../docker/mod $'a\nb/go.mod'; commit link; git push -q origin HEAD:main; put docker/mod y; commit target; run
 check "newline link, target changed" "$rc $out" "1 failure: a file name holds a newline"
+repo; put src/b.go x; put docs/x y; commit two; git push -q origin HEAD:main; put docs/x z; commit docs; o=$(git rev-parse HEAD:src); rm -f ".git/objects/${o:0:2}/${o:2}"; run
+check "unreadable tree" "$rc $out" "1 failure: cannot list the links on the PR head"
 # odd names: an invalid UTF-8 byte under a UTF-8 locale, a leading dash
 repo; put $'x\xff/Dockerfile' 'MISCONF DS-FF HIGH f'; put -- -x/Dockerfile 'MISCONF DS-DASH HIGH d'; commit odd; LC_ALL=C.UTF-8 run
 { [[ $rc == 0 ]] && grep -aq 'DS-DASH in -x/Dockerfile' <<<"$out" && grep -aq 'high · DS-FF' <<<"$out"; } || { echo "FAIL odd names: $rc $out"; fail=1; }

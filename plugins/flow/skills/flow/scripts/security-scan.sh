@@ -48,6 +48,9 @@ target() {
   esac
 }
 # a link with a scanned name changes when its target does, though its name is not in the diff
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# a file, so that a listing git can't finish fails the scan
+git ls-tree -r -z --full-tree HEAD >"$tmp/entries" || die "cannot list the links on the PR head"
 while IFS= read -r -d '' entry; do
   f=${entry#*$'\t'}
   [[ $entry == "120000 "* && -n $(scanned <<<"$f") ]] || continue
@@ -56,7 +59,7 @@ while IFS= read -r -d '' entry; do
   now=$(target "HEAD:$f") || die "cannot read $f on the PR head"
   # an unreadable target is scanned too, and fails there
   [[ $now != missing && $now == "$(target "$fork:$f")" ]] || changed+=$'\n'$f
-done < <(git ls-tree -r -z --full-tree HEAD)
+done <"$tmp/entries"
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
 
@@ -66,7 +69,6 @@ for rev in HEAD "$fork" "origin/$base"; do
   ((newlines == 0)) || die "a file name holds a newline"
 done
 
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 db=()
 # scan REV NAME LABEL: trivy's report on REV's manifests and Dockerfiles in $tmp/NAME.json
 scan() {
