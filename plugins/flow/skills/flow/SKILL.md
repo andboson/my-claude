@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # Flow
 
-You are a **router**: you read state, keep the board honest, offer the human the transitions open from that state, and run the one they pick. Then route again, until they stop or the next step is one only they can start.
+You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next step.
 
-This file is the flow's single source of truth, with the `references/` files it names: [The flow](#the-flow) defines states, gates and rules for every repo. Repos carry no flow files.
+This file and the `references/` files it names are the flow's single source of truth, for every repo.
 
 ## `/flow #N`
 
@@ -22,9 +22,9 @@ This file is the flow's single source of truth, with the `references/` files it 
    - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup hides a missing `flow/review`), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
    - in `awaiting-merge`: run `scripts/quick-merge.sh M` and print each checklist line, pass or fail, and its `mode:` line. `mode: automatic` with `verdict: quick merge`: merge it now, without asking, as [quick merge](#quick-merge) sets out, report it and route again;
    - other states: the "Leaves via" cell.
-5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most (the question tool's limit). None → say "none"; no brief yet → say "no brief".
+5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run what they pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run their pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -59,7 +59,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 |---|---|
 | `new` | Triage it (`flow:triage`) · Reject (`flow:triage`, rejected) · Stop. "Clear session" follows "Triage it" when [clear session](#clear-session) applies. |
 | `shaping`, brief posted | Approve brief → `ready` · Revise brief ([shape](references/shaping.md) the open questions) · Block on a question → `blocked` · Stop |
-| `shaping`, no brief | [Shape it](references/shaping.md), then write the brief · Block on a question · Stop |
+| `shaping`, no brief | [Shape it](references/shaping.md), then write the brief · Block on a question · Reject (`flow:triage`, rejected) · Stop |
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
@@ -84,9 +84,9 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 ## Running a step
 
 - **Skill**: invoke it with the Skill tool and the issue as argument. Name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop until their next `/flow`.
-- **Build**: runs in a fresh agent, so triage and shaping chat stays out of it (rule zero: the brief is all it needs). Read `references/build.md` and start the agent as it says.
+- **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
+- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer. Each run ends by reporting what changed (card, PR, commit).
@@ -106,7 +106,7 @@ Keep that shape; detail only failed checks. Outside a confirmed run, change noth
 
 # The flow
 
-Rule zero: **a stage reads the previous stage's artifact, never the chat.** Every stage can start in a fresh session from the repo and the tracker. One issue per unit of work; its state is the single source of truth.
+Rule zero: **a stage reads the previous stage's artifact, never the chat.** Every stage can start fresh from the repo and the tracker. One issue per unit of work; its state is the single source of truth.
 
 ## States
 
@@ -156,7 +156,7 @@ Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awa
 
 ## Authorization
 
-Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
+Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); post pickup's draft brief with `needs-design`; open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pickup's [yes](#gates) skips it), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 

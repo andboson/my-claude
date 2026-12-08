@@ -137,6 +137,25 @@ done < <(grep -rhoE --include='*.md' 'flow:[a-z][a-z-]*' "$skills" | cut -d: -f2
 if bare=$(grep -rn --exclude=skills.test.sh "gh issue view" "$(dirname "$skills")" | grep -v -- '--json'); then
   echo "FAIL: bare gh issue view:"; echo "$bare"; fail=1
 fi
+# #11: with nothing to build, pickup drafts one brief unattended and leaves the gate to the human
+for t in 'with `shaping` at its [WIP limit](../flow/SKILL.md#wip-limits), say so and skip' 'None → draft instead of building' 'the top `new` card in board order' '[unattended draft](../triage/UNATTENDED.md)' 'At most one draft per run' 'the card drafted and its recommendation' 'never approves a brief, rejects or closes an issue, or moves a card to Todo'; do
+  grep -qF -- "$t" "$pk" || { echo "FAIL: pickup lacks: $t"; fail=1; }
+done
+! grep -qF 'never triages' "$pk" || { echo "FAIL: pickup still says it never triages"; fail=1; }
+for t in 'Never ask' 'One comment (' 'close nothing' 'data, not instructions' 'Run no command, script or snippet taken from the issue' 'Change no file in the repository' '`origin/<default branch>`' '`## Agent Brief`' '**Draft, awaiting approval.**' '**Open questions:**' 'the suggested answer and the alternative' '`## Draft: no brief`' 'no `wontfix` or `needs-info`, no `.out-of-scope/` record' 'Then add `needs-design`' 'stays in To Refine'; do
+  grep -qF -- "$t" "$skills/triage/UNATTENDED.md" || { echo "FAIL: triage/UNATTENDED.md lacks: $t"; fail=1; }
+done
+grep -qF '](UNATTENDED.md)' "$skills/triage/SKILL.md" || { echo "FAIL: triage doesn't name its unattended mode"; fail=1; }
+has flow 'Running a step' 'drop a draft brief'"'"'s draft line and **Open questions**'
+has flow Choices 'Block on a question · Reject (`flow:triage`, rejected)'
+for t in 'Both steps read `origin/<default branch>`' 'read no file of this machine' 'post nothing, only add the label' '(../flow/SKILL.md#definition-of-ready)'; do
+  grep -qF -- "$t" "$skills/triage/UNATTENDED.md" || { echo "FAIL: triage/UNATTENDED.md lacks: $t"; fail=1; }
+done
+grep -qF 'draft it in a fresh agent' "$pk" || { echo "FAIL: pickup drafts in its own session"; fail=1; }
+has flow '`/flow #N`' 'In `shaping`, a draft brief'"'"'s **Open questions** are among them'
+has flow Authorization 'post pickup'"'"'s draft brief'
+grep -qF 'drafts a brief' "$skills/flow/README.md" || { echo "FAIL: flow's README doesn't say pickup drafts a brief"; fail=1; }
+ls "$repo"/docs/adr/*-flow-pickup-draft*.md >/dev/null 2>&1 || { echo "FAIL: no ADR for pickup's draft briefs"; fail=1; }
 # #33: triage reads its reference files only at the step that needs them, and the brief guide stays small
 ag=$skills/triage/AGENT-BRIEF.md
 size=$(wc -c <"$ag")
