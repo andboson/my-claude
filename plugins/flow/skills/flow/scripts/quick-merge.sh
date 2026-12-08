@@ -16,6 +16,8 @@
 # automatic, merges as --merge does, then posts the "Merged automatically by flow"
 # comment on the PR. --merge --pickup is pickup's merge of a small-lane PR: the same
 # in either mode, since running pickup is the human's standing yes (ADR 0005).
+# ponytail: --pickup trusts its caller to have checked the small lane, since a brief
+# has no machine-readable lane field; add one and check it here if a misread merges.
 # Usage: quick-merge.sh M | quick-merge.sh --merge [--announce|--pickup] M
 set -euo pipefail
 

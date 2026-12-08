@@ -114,7 +114,7 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 | `ready` | agent brief approved | an agent picks it up | Todo |
 | `building` | branch, no PR yet | PR opened, ready for review | In Progress |
 | `verifying` | open PR whose CI isn't green yet, whose current head has no `flow/review` = `success`, has changes requested, or was turned back into a draft; agent fixing | CI green, `flow/review` = `success` on the current head, AC in PR body | To Review |
-| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges (flow does, for a quick merge in automatic mode) | To Review |
+| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges (or flow, on a [standing yes](#gates)) | To Review |
 | `done` | merged | — | Done |
 | `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
 

@@ -14,6 +14,6 @@ In `awaiting-merge` only, `scripts/quick-merge.sh M` checks the ready PR against
 
 **Pickup.** Running [pickup](../../pickup/SKILL.md) is the human's standing yes for a PR whose issue's brief chose the small lane: in either mode, pickup merges such a PR on `verdict: quick merge` with `scripts/quick-merge.sh --merge --pickup M`, which merges and comments as `--announce` does without the mode check. `/flow` still asks in `suggest` mode.
 
-Merging stays the human's: merge only on their pick of "Merge PR #M", or in automatic mode a PR that passes quick merge, never otherwise.
+Merging stays the human's: merge only on their pick of "Merge PR #M", or a PR that passes quick merge in automatic mode or, from pickup, from a small-lane brief; never otherwise.
 
 After a merge the issue needs nothing more from the flow: merging closes it through `Closes #N` and `quick-merge.sh --merge` moves the card to Done, whatever the board's workflows are set to, so never tell the human to run `/flow` for the merged issue.
