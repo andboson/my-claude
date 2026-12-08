@@ -3,7 +3,7 @@
 # Run: ./skills.test.sh
 # shellcheck disable=SC2016  # backticks are Markdown
 set -euo pipefail
-skills=$(cd "$(dirname "$0")/../.." && pwd)
+skills=$(cd "$(dirname "$0")/../.." && pwd -P)  # -P: realpath below resolves symlinks too
 fail=0
 step() { grep -m1 "^1\. \*\*$2\.\*\*" "$skills/$1/SKILL.md"; }
 for s in "implement Start" "triage Context"; do
@@ -22,12 +22,41 @@ need "Hand over" 'the single line `None.`'
 # #52: the quick-merge mode is stated where the merge gate is
 section() { awk -v h="## $2" '$0 == h { on = 1; next } on && /^## / { exit } on' "$skills/$1/SKILL.md"; }
 has() { grep -qF -- "$3" <<<"$(section "$1" "$2")" || { echo "FAIL: $1's $2 section lacks: $3"; fail=1; }; }
+ref() { grep -qF -- "$2" "$skills/flow/references/$1" || { echo "FAIL: flow's references/$1 lacks: $2"; fail=1; }; }
 has flow Gates '`flow quick merge: automatic`'
 has flow Authorization 'automatic mode'
-has flow "Quick merge" '`scripts/quick-merge.sh --merge --announce M`'
-has flow "Quick merge" 'Merged automatically by flow'
-has flow '`/flow pickup`' '`scripts/quick-merge.sh --merge --announce M`'
+ref quick-merge.md '`scripts/quick-merge.sh --merge --announce M`'
+ref quick-merge.md 'Merged automatically by flow'
+ref pickup.md '`scripts/quick-merge.sh --merge --announce M`'
 has flow '`/flow` with no issue' '`scripts/quick-merge.sh --merge --announce M`'
+# #31: the router core stays small, keeps rule zero, and names each reference where it's read
+core=$skills/flow/SKILL.md cap=15000
+size=$(wc -c <"$core")  # bytes: never fewer than chars
+((size <= cap)) || { echo "FAIL: flow/SKILL.md is $size bytes, over the cap of $cap"; fail=1; }
+for t in 'Rule zero: **a stage reads the previous stage'"'"'s artifact, never the chat.**' 'runs in a fresh agent'; do
+  grep -qF -- "$t" "$core" || { echo "FAIL: flow/SKILL.md lacks: $t"; fail=1; }
+done
+for f in "$skills"/flow/references/*.md; do
+  grep -qF "references/${f##*/}" "$core" || { echo "FAIL: flow/SKILL.md never names references/${f##*/}"; fail=1; }
+done
+# #31: every Markdown link into the flow skill resolves to a file and a heading
+repo=$(cd "$skills/../../.." && pwd)
+# ponytail: no -N suffix for repeated headings, ASCII only, ``` fences only; match GitHub fully if a link needs it
+slugs() {  # GitHub heading anchors of a Markdown file, fenced code skipped
+  awk '/^```/ { f = !f; next } !f && /^#+ / { sub(/^#+ /, ""); print tolower($0) }' "$1" |
+    sed -E 's/[^a-z0-9 _-]//g; s/ /-/g'
+}
+while IFS= read -r src; do
+  while IFS= read -r link; do
+    path=${link%%#*} anchor=; [[ $link == *#* ]] && anchor=${link#*#}
+    target=$(realpath -m "$(dirname "$src")/${path:-${src##*/}}")
+    [[ $target == "$skills/flow"/* ]] || continue
+    if [[ ! -e $target ]]; then echo "FAIL: ${src#"$repo"/} links to missing ${target#"$repo"/}"; fail=1
+    elif [[ -n $anchor ]] && ! slugs "$target" | grep -qxF -- "$anchor"; then
+      echo "FAIL: ${src#"$repo"/} links to missing heading ${target#"$repo"/}#$anchor"; fail=1
+    fi
+  done < <(grep -oE '\]\([^)[:space:]]+\)' "$src" | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^[a-z]+:')
+done < <(find "$repo/plugins" "$repo/docs" -name '*.md' -not -path '*/node_modules/*'; ls "$repo"/{ARCHITECTURE,GLOSSARY,AGENTS}.md)
 for t in '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done

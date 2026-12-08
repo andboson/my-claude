@@ -8,6 +8,7 @@ This repo is `my-claude`, a Claude Code plugin marketplace. It holds one mod (`s
 - `plugins/andboson/`: skills for Go conventions, Go review, comment cleanup, and branches, commits and PRs (`pr`).
 - `plugins/flow/`: the issue-to-merge workflow on GitHub.
   - `plugins/flow/skills/flow/SKILL.md` is the router and the single source of truth for states, gates and rules.
+  - `plugins/flow/skills/flow/references/` holds the router's sections that only one path reads. `skills.test.sh` caps the core `SKILL.md` at 15,000 bytes.
   - `plugins/flow/skills/flow/scripts/` holds the shell scripts the skills call; most have a `*.test.sh` next to them.
   - `triage`, `implement`, `init` and `retro` are its stages.
 - `mods/session-mod/`: a docked session-stats pane. It is a hooks module (`mods/session-mod/hooks/register.tsx`) with tests next to it.
@@ -41,7 +42,7 @@ After editing a plugin that is installed from this clone, run `/reload-plugins`.
 - **Skills.**
   - A skill is a `SKILL.md` with `name` and `description` frontmatter.
   - Write plain, imperative prose with short sentences.
-  - Link to the one place a rule lives (usually `plugins/flow/skills/flow/SKILL.md#…`) instead of restating it.
+  - Link to the one place a rule lives (usually `plugins/flow/skills/flow/SKILL.md#…` or a file in its `references/`) instead of restating it.
   - Reference sibling scripts by a path relative to the skill directory.
   - Keep `SKILL.md` lean, since the whole file is loaded on every invocation. Move material only one path needs into a separate file.
 - **Shell scripts.**

@@ -4,7 +4,7 @@ Status: accepted (issue #52)
 
 ## Context
 
-The merge gate is human. For a PR that passes [quick merge](../../plugins/flow/skills/flow/SKILL.md#quick-merge) (awaiting merge, small blast radius, two-way door), the router offers "Merge PR #M (Recommended)" and merges only on the human's pick. In a repo where those PRs are routine, the pick adds a wait, often hours, and no check the checklists don't already run. `/flow pickup` never merged at all.
+The merge gate is human. For a PR that passes [quick merge](../../plugins/flow/skills/flow/references/quick-merge.md) (awaiting merge, small blast radius, two-way door), the router offers "Merge PR #M (Recommended)" and merges only on the human's pick. In a repo where those PRs are routine, the pick adds a wait, often hours, and no check the checklists don't already run. `/flow pickup` never merged at all.
 
 ## Decision
 
