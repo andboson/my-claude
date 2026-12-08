@@ -145,7 +145,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 - **AC are the thread**: triage writes them, build tests them, review checks them, the PR body quotes them.
 - **Done means pushed**: build ends with an open PR, not staged work.
-- **Git and PR work goes through `andboson:pr`.** Creating a branch, committing, opening a PR, writing or editing its body, marking it ready: call the Skill tool with `andboson:pr` first. Plain `git` and `gh` only when the tool refuses it, and say so.
+- **Git and PR work goes through `andboson:pr`.** Branch, commit, PR, its body, marking it ready: load it once per agent, at the first such step, and reuse its rules (Skill tool; reload if compacted). Plain `git`/`gh` only if it's refused, and say so.
 - **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
 - **The stage that finishes moves the card.**
 - **Learn weekly.** `flow:retro` (user-invoked) turns repeated review findings and blockers into issues proposing lint rules, tests or CLAUDE.md lines.
