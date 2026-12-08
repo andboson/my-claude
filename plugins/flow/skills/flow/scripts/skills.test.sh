@@ -116,5 +116,20 @@ done < <(grep -rhoE --include='*.md' 'flow:[a-z][a-z-]*' "$skills" | cut -d: -f2
 if bare=$(grep -rn --exclude=skills.test.sh "gh issue view" "$(dirname "$skills")" | grep -v -- '--json'); then
   echo "FAIL: bare gh issue view:"; echo "$bare"; fail=1
 fi
+# #33: triage reads its reference files only at the step that needs them, and the brief guide stays small
+ag=$skills/triage/AGENT-BRIEF.md
+size=$(wc -c <"$ag")
+((size <= 3500)) || { echo "FAIL: triage/AGENT-BRIEF.md is $size bytes, over the cap of 3500"; fail=1; }
+for t in '## Principles' '## Template' '## Agent Brief' '**Acceptance criteria:**' '**Out of scope:**' 'existing PR'; do
+  grep -qF -- "$t" "$ag" || { echo "FAIL: triage/AGENT-BRIEF.md lacks: $t"; fail=1; }
+done
+tri() { grep -m1 "$1" "$skills/triage/SKILL.md"; }
+for t in '`ls .out-of-scope/`' 'never open `OUT-OF-SCOPE.md` here'; do
+  grep -qF -- "$t" <<<"$(sed -n '/^1\. \*\*Context/,/^2\. /p' "$skills/triage/SKILL.md")" || { echo "FAIL: triage's Context step lacks: $t"; fail=1; }
+done
+! sed -n '/^1\. \*\*Context/,/^3\. /p' "$skills/triage/SKILL.md" | grep -qE 'AGENT-BRIEF|OUT-OF-SCOPE\.md\]' || { echo "FAIL: triage links a reference file before drafting"; fail=1; }
+[[ $(grep -c 'AGENT-BRIEF' "$skills/triage/SKILL.md") == 1 ]] && tri 'write the brief and show it' | grep -qF '(read [AGENT-BRIEF.md](AGENT-BRIEF.md) first, unless this session already has)' || { echo "FAIL: triage doesn't read AGENT-BRIEF.md once, at drafting"; fail=1; }
+tri '^   - \*\*rejected\*\*:' | grep -qF 'only here, read [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)' || { echo "FAIL: triage reads OUT-OF-SCOPE.md outside a rejection"; fail=1; }
+grep -qF 'AGENT-BRIEF.md` is trimmed' "$skills/triage/CREDITS.md" || { echo "FAIL: triage/CREDITS.md doesn't say AGENT-BRIEF.md is trimmed"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
