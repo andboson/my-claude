@@ -92,7 +92,7 @@ After a PR opens, a background **verify agent** reviews it independently: it rea
 
 Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub.
 
-To skip that pick, put the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md (`/flow:init` offers to). It is your standing yes for PRs that pass quick merge: `/flow` and `/flow pickup` then merge them without asking and comment on each PR with the commit and the command that reverts it. A PR that fails any check still waits for you. Without the line, `/flow pickup` never merges. See [ADR 0002](../../../../docs/adr/0002-flow-automatic-quick-merge.md).
+To skip that pick, put the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md (`/flow:init` offers to). It is your standing yes for PRs that pass quick merge: `/flow` and `/flow:pickup` then merge them without asking and comment on each PR with the commit and the command that reverts it. A PR that fails any check still waits for you. Without the line, `/flow:pickup` never merges. See [ADR 0002](../../../../docs/adr/0002-flow-automatic-quick-merge.md).
 
 Installing the plugin authorizes the routine steps, which run without asking:
 - moving cards;

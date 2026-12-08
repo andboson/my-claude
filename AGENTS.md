@@ -10,7 +10,7 @@ This repo is `my-claude`, a Claude Code plugin marketplace. It holds one mod (`s
   - `plugins/flow/skills/flow/SKILL.md` is the router and the single source of truth for states, gates and rules.
   - `plugins/flow/skills/flow/references/` holds the router's sections that only one path reads. `skills.test.sh` caps the core `SKILL.md` at 15,000 bytes.
   - `plugins/flow/skills/flow/scripts/` holds the shell scripts the skills call; most have a `*.test.sh` next to them.
-  - `triage`, `implement`, `init` and `retro` are its stages.
+  - `triage`, `implement`, `init` and `retro` are its stages; `pickup` runs the flow unattended.
 - `mods/session-mod/`: a docked session-stats pane. It is a hooks module (`mods/session-mod/hooks/register.tsx`) with tests next to it.
 - `docs/adr/`: architecture decision records, numbered `NNNN-slug.md`.
 - `bench/flow-compare/`: tools for comparing flow runs across harnesses. Not shipped in any plugin.
