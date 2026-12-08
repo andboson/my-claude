@@ -15,7 +15,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
 | `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
 | `/flow:flow stats [--since YYYY-MM-DD]` | Time per state, `Blocked:` comments and completed issues per week, last 4 weeks by default. Changes nothing ([ADR 0007](../../../../docs/adr/0007-flow-stats-data-sources.md)) |
-| `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent, in its own git worktree, and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
+| `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent, in its own git worktree, and starts the verify agent on its PR. With nothing to build, it drafts a brief for the top `new` card instead. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
@@ -33,7 +33,7 @@ A worktree is removed once its build and review are over, and each run sweeps le
 
 `/loop` runs only while that session stays open, and the verify agents it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 
-Pickup only builds briefs you approved, so both gates stay yours. A blocker ends as `blocked` on the issue, with a `Blocked:` comment for you to answer.
+Pickup only builds briefs you approved, so both gates stay yours. With none to build, it triages the top `new` card and drafts a brief with its open questions, while `shaping` is under its limit of 2: the card waits in `shaping` for your approval. It closes and rejects nothing ([ADR 0009](../../../../docs/adr/0009-flow-pickup-drafts-briefs.md)). A blocker ends as `blocked` on the issue, with a `Blocked:` comment for you to answer.
 
 ### Stopping pickup
 
