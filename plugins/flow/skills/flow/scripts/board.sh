@@ -52,7 +52,7 @@ gh api graphql --paginate -F id="$(<"$dir/project")" -f query='
         \"#\(.number):\(if .state == \"OPEN\" then (if .isDraft then \"draft\" else \"ready\" end) else (.state | ascii_downcase) end):\(.commits.nodes[0].commit.statusCheckRollup.state // \"nochecks\" | ascii_downcase):\(.reviewDecision // \"-\" | ascii_downcase)\"]
         | join(\" \") | if . == \"\" then \"-\" else . end),
       .content.updatedAt, .updatedAt, .id, .content.title,
-      (if .content.closedAt != null and .content.closedAt < (now - 7 * 86400 | todate) then 1 else 0 end) ] | @tsv" |
+      (if .content.state != \"OPEN\" and .content.closedAt != null and .content.closedAt < (now - 7 * 86400 | todate) then 1 else 0 end) ] | @tsv" |
   awk -F'\t' -v OFS='\t' -v tsv="$dir/board.tsv" '
     BEGIN { printf "" >tsv }
     { print $1, $2, $3, $4, $5, $6, $7, $8, $9 >tsv }
