@@ -158,7 +158,7 @@ Ask first: merging (the "Merge PR #M" choice is that ask; in automatic mode, a P
 
 ## Board
 
-A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. The scripts next to this file read and move it, run from the repo, with `gh`'s `project` scope.
+A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Run from the repo, the scripts next to this file read and move it; they need `gh`'s `project` scope.
 
 - **`scripts/board.sh`**: the whole board in one call, one line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt`, item id, title.
 
