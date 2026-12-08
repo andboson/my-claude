@@ -57,7 +57,7 @@ done
 for f in "$skills"/flow/references/*.md; do
   grep -qF "references/${f##*/}" "$core" || { echo "FAIL: flow/SKILL.md never names references/${f##*/}"; fail=1; }
 done
-# #31: every Markdown link into the flow skill resolves to a file and a heading
+# #31: every Markdown link into a skill resolves to a file and a heading
 repo=$(cd "$skills/../../.." && pwd)
 # ponytail: no -N suffix for repeated headings, ASCII only, ``` fences only; match GitHub fully if a link needs it
 slugs() {  # GitHub heading anchors of a Markdown file, fenced code skipped
@@ -68,7 +68,7 @@ while IFS= read -r src; do
   while IFS= read -r link; do
     path=${link%%#*} anchor=; [[ $link == *#* ]] && anchor=${link#*#}
     target=$(realpath -m "$(dirname "$src")/${path:-${src##*/}}")
-    [[ $target == "$skills/flow"/* || $target == "$skills/pickup"/* ]] || continue
+    [[ $target == "$skills"/* ]] || continue
     if [[ ! -e $target ]]; then echo "FAIL: ${src#"$repo"/} links to missing ${target#"$repo"/}"; fail=1
     elif [[ -n $anchor ]] && ! slugs "$target" | grep -qxF -- "$anchor"; then
       echo "FAIL: ${src#"$repo"/} links to missing heading ${target#"$repo"/}#$anchor"; fail=1

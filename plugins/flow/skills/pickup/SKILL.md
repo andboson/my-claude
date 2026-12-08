@@ -28,4 +28,4 @@ Every report, a skipped run's too, ends by offering to stop the loop that runs p
 - Where the harness has a next-step box that doesn't block (Claude Code desktop): a "Stop pickup" button.
 - Elsewhere: one line, "Say `stop pickup` to stop this loop."
 
-Picked or said: list the session's recurring jobs, delete the one whose prompt runs pickup (the `/loop` cron job), and report that the loop stopped. Leave a verify agent that is still running alone; say it will finish on its own.
+Picked or said: list the session's recurring jobs, delete the one whose prompt runs pickup (the `/loop` cron job), and report that the loop stopped. No such job (a one-off run, a cloud task): stop nothing and say so; a cloud task stops with `/schedule`. Leave a verify agent that is still running alone; say it will finish on its own.
