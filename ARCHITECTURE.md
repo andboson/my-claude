@@ -47,6 +47,7 @@ Board and issue reads and card moves go through `plugins/flow/skills/flow/script
 | `issue.sh N [SINCE]` | prints an issue's body and comments, cached by the issue's `updatedAt` |
 | `move.sh N COLUMN` | sets the card's `Status`, adding a missing card to the Project first |
 | `quick-merge.sh [--merge [--announce]] M` | prints the quick-merge checklists (awaiting merge, blast radius, two-way door) and the repo's quick-merge mode; merges the PR's current head on request and prints the merge commit and its revert command; `--announce` (automatic mode only) also comments on the PR |
+| `security-scan.sh M` | runs `trivy` on the dependency files and Dockerfiles of the PR head and the base branch, and prints the findings the PR adds |
 | `retro.sh [DAYS]` | collects merged PRs' review findings, `Blocked:` comments and human review comments |
 | `init.sh` | audits steering docs and the board setup, and fixes the board gaps on request (the init skill fixes the docs) |
 

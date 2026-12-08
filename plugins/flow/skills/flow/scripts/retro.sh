@@ -25,10 +25,10 @@ findings='def section: .body // "" | gsub("\r"; "") | gsub("(?s)```.*?(```|\\z)"
   # the first paragraph: the footer follows the section after a blank line
   def para: (map(test("\\S")) | index(true)) as $i | if $i == null then [] else .[$i:]
     | .[:(map(test("\\S")) | index(false)) // length] end;
-  # a numbered finding is never read; with no bullet, only "None." lines say no finding
+  # a numbered finding is never read; with no bullet, only "None." lines (and a skipped security scan) say no finding
   def unparsed: findings as $f | section as $l | $f != null
     and (($l | any(test("^\\s*[0-9]+[.)]\\s.*·")))
-      or ($f == [] and ($l | para | . == [] or any(test("^\\s*[*_]*(independent review: )?none\\.?[*_]*\\s*$"; "i") | not))));'
+      or ($f == [] and ($l | para | . == [] or any(test("^\\s*[*_]*(independent review: )?none\\.?[*_]*\\s*$|^security scan skipped: "; "i") | not))));'
 # PRs merged before implement wrote the section: listed, but not evidence
 jq -r "$findings"'.[] | select(findings == null) | "not recorded: PR #\(.number) \(.url)"' <<<"$prs"
 # findings that exist but can't be read: listed so the PR body gets fixed

@@ -46,7 +46,8 @@ jq -n '[
   {number: 23, url: "u/pull/23", title: "feat: q", body: "## Review findings\n- low · fenced · fixed\n```diff\n+ added line\n- removed line\n```\n"},
   {number: 24, url: "u/pull/24", title: "feat: r", body: "## Review findings\nNone.\n\n  1. a footer step\n"},
   {number: 25, url: "u/pull/25", title: "feat: s", body: "## Review findings\n- high · independent review: only the verifier · fixed\n\n## Merge Danger\nlow"},
-  {number: 26, url: "u/pull/26", title: "feat: t", body: "## Review findings\n\n## Merge Danger\nlow"}
+  {number: 26, url: "u/pull/26", title: "feat: t", body: "## Review findings\n\n## Merge Danger\nlow"},
+  {number: 27, url: "u/pull/27", title: "feat: u", body: "## Review findings\nIndependent review: None.\nsecurity scan skipped: trivy not installed\n"}
 ]' >"$tmp/prs.json"
 jq -n --arg old "$old" --arg new "$new" '[
   {html_url: "u/issues/3#c1", created_at: $new, body: "Blocked: go test times out on CI"},
@@ -119,6 +120,7 @@ has "finding · PR #25 · u/pull/25"
 has "- high · independent review: only the verifier · fixed"
 lacks "unparsed: PR #25"
 has "unparsed: PR #26 u/pull/26"
+lacks "unparsed: PR #27"   # a skipped security scan is no finding
 has "blocked · u/issues/3#c1"
 has "go test times out on CI"
 has "no access to the board"   # heading after a banner line

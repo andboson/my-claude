@@ -81,7 +81,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
-| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the CI loop | findings fixed, `flow/review` success on the head, CI green |
+| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the [security scan](#security-scan) and the CI loop | findings fixed, `flow/review` success on the head, CI green |
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
@@ -90,6 +90,10 @@ Every PR `flow:implement` opens carries a `Review findings` section: run standal
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
 After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It fixes its findings, adds them to the PR's `Review findings` section, posts them as a PR comment, and sets the commit status `flow/review` on the head: `success` when every finding is fixed, `failure` when one needs you. Then it waits for the checks, fixes failures (up to 3 attempts) and reviews each fix it pushes. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md).
+
+### Security scan
+
+When a PR changes a dependency manifest, lockfile or Dockerfile, the verify agent also scans those files with [`trivy`](https://trivy.dev), if it is installed, and reports only what the PR adds. A new High or Critical finding is fixed, or holds `flow/review` at `failure`. To accept one, merge the PR yourself in GitHub: no comment or label does it, since agents post with your account. Lower ones are listed in the PR body. Without `trivy` the PR says `security scan skipped: trivy not installed`; a scan that fails is a `failure`. See [ADR 0008](../../../../docs/adr/0008-flow-security-scan.md).
 
 ### External review command
 
@@ -103,7 +107,7 @@ Any CLI that reads a prompt on stdin and prints findings on stdout works. It rep
 
 ## Gates
 
-Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub.
+Two steps are always yours: **approving the brief** (`shaping` → `ready`) and **merging**. The flow merges only when you pick "Merge PR #M". It offers that choice, first, for a PR with green CI, `flow/review` success on its head, no changes requested and a small blast radius (judged by what it touches, not its size) that a single revert undoes: no CI config, dependency, Dockerfile or migration change, not breaking, and no release on merge. `scripts/quick-merge.sh` runs the checks and prints each one; any failure leaves merging to you in GitHub.
 
 To skip that pick, put the line `flow quick merge: automatic` in the repo's AGENTS.md or CLAUDE.md (`/flow:init` offers to). It is your standing yes for PRs that pass quick merge: `/flow` and `/flow:pickup` then merge them without asking and comment on each PR with the commit and the command that reverts it. A PR that fails any check still waits for you. Without the line, `/flow:pickup` still merges a quick-merge PR whose brief chose the small lane, the same way: running pickup is your yes for those ([ADR 0005](../../../../docs/adr/0005-flow-pickup-merges-small-lane.md)). See [ADR 0002](../../../../docs/adr/0002-flow-automatic-quick-merge.md).
 
@@ -133,6 +137,7 @@ Priority is the order of cards within each column, as you drag them on the board
 | `move.sh N "Column"` | Moves a card in one call |
 | `init.sh [projects\|link N\|create\|options\|labels]` | `/flow:init`'s audit, read-only; with an argument, fixes one board gap |
 | `review.sh N M` | The verify agent's external review: runs the repo's review command on the brief and the diff, prints its findings; `review: built-in` when none is set |
+| `security-scan.sh M` | The verify agent's security scan: runs `trivy` on the PR's and the base branch's dependency files and Dockerfiles, prints what the PR adds |
 | `worktree.sh add N [branch]\|remove N\|sweep [N...]` | Pickup's worktrees: creates one, removes it, sweeps finished ones |
 | `stats.sh [--since YYYY-MM-DD]` | `/flow stats`'s report: time per state, `Blocked:` comments and completed issues per week, read-only |
 | `retro.sh [DAYS]` | The retro's evidence: merged PRs' review findings, `Blocked:` comments and human review comments, last 7 days by default |
