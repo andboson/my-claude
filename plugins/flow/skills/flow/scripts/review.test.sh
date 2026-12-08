@@ -72,6 +72,9 @@ answer $'None.\n'; run
 check "none" "$rc $out" $'0 review: reviewer\nNone.'
 has "$tmp/prompt" '+stop the widget'; lacks "$tmp/prompt" unrelated
 
+# a clean review phrased loosely is still clean, as retro.sh reads it
+for a in None '**None.**' ' none. '; do answer "$a"; run; check "loose [$a]" "$rc $out" $'0 review: reviewer\nNone.'; done
+
 # every failure: a reason, exit 1, no findings
 bad() { answer "$2" "${3:-0}"; run; check "$1" "$rc $out" "1 failure: $4"; }
 bad "exit status" 'major · x' 3 'review command reviewer failed (exit 3)'

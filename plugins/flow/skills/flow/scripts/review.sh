@@ -53,7 +53,7 @@ out=$(tr -d '\r' <<<"$out")
 # a list marker or bold around the severity must not silently drop a finding
 findings=$(sed -nE 's/^[[:space:]]*([-*+][[:space:]]+|[0-9]+[.)][[:space:]]+)?\**(blocker|major|minor|nit)\**[[:space:]]*·[[:space:]]*(.*[^[:space:]]).*$/\L\2\E · \3/Ip' <<<"$out")
 if [[ -z $findings ]]; then
-  grep -qE '^[[:space:]]*None\.[[:space:]]*$' <<<"$out" || die "review command $name printed neither a finding nor None."
+  grep -qiE '^[[:space:]]*[*_]*none\.?[*_]*[[:space:]]*$' <<<"$out" || die "review command $name printed neither a finding nor None."
   findings=None.
 fi
 printf 'review: %s\n%s\n' "$name" "$findings"
