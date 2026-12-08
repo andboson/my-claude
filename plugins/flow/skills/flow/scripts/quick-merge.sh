@@ -56,17 +56,29 @@ if [[ ${1:-} == --merge ]]; then
       # gh pr view has no closingIssuesReferences before gh 2.6x: ask GraphQL; keep this repo's issues only,
       # and none when the base isn't the default branch, since then merging closes no issue
       # ponytail: first 50 closing issues only; paginate if a PR ever closes more
-      # shellcheck disable=SC2016  # $ in the quoted GraphQL and jq is theirs, not the shell's
-      if closes=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$m" -f query='
-        query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
-          nameWithOwner defaultBranchRef { name } pullRequest(number: $n) { baseRefName closingIssuesReferences(first: 50) {
-            nodes { number repository { nameWithOwner } } } } } }' \
-        --jq '.data.repository as $r | select($r.pullRequest.baseRefName == $r.defaultBranchRef.name)
-          | $r.pullRequest.closingIssuesReferences.nodes[]
-          | select(.repository.nameWithOwner == $r.nameWithOwner) | .number'); then
-        for n in $closes; do
-          "$(dirname "$0")/move.sh" "$n" Done || echo "warning: #$n's card was not moved to Done"
+      closing() { # "N STATE" per issue; asks again while one is open: GitHub closes them a moment after the merge
+        local out try
+        for try in 1 2 3 4 5; do
+          # shellcheck disable=SC2016  # $ in the quoted GraphQL and jq is theirs, not the shell's
+          out=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$m" -f query='
+            query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
+              nameWithOwner defaultBranchRef { name } pullRequest(number: $n) { baseRefName closingIssuesReferences(first: 50) {
+                nodes { number state repository { nameWithOwner } } } } } }' \
+            --jq '.data.repository as $r | select($r.pullRequest.baseRefName == $r.defaultBranchRef.name)
+              | $r.pullRequest.closingIssuesReferences.nodes[]
+              | select(.repository.nameWithOwner == $r.nameWithOwner) | "\(.number) \(.state)"') || return 1
+          [[ $out == *" OPEN"* && $try -lt 5 ]] || break
+          sleep 2
         done
+        echo "$out"
+      }
+      if closes=$(closing); then
+        while read -r n state; do
+          [[ -n $n ]] || continue # no closing issue: one empty line
+          # an issue the merge left open has no Done card; move.sh would add it to the board
+          if [[ $state != CLOSED ]]; then echo "warning: #$n is still open: its card was not moved"; continue; fi
+          "$(dirname "$0")/move.sh" "$n" Done </dev/null || echo "warning: #$n's card was not moved to Done"
+        done <<<"$closes"
       else echo "warning: the issues PR #$m closes were not found; their cards were not moved to Done"; fi
       if [[ -n $announce ]]; then
         gh pr comment "$m" --body "Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on $head. Revert: $revert." \

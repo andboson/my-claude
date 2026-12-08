@@ -23,10 +23,18 @@ case "\$1 \$2" in
   "pr merge") grep -qx -- "\$4" "$tmp/reject" 2>/dev/null && exit 1; echo "\$*" >"$tmp/merged" ;;
   "pr comment") [[ -e "$tmp/nocomment" ]] && exit 1; echo "\$*" >"$tmp/comment" ;;
   "api --paginate") jq -r "\${@: -1}" "$tmp/commits.json" ;;
-  "api graphql") jq -r '{data: {repository: {nameWithOwner: "o/r", defaultBranchRef: {name: "main"}, pullRequest: {baseRefName: (env.gqlbase // .baseRefName), closingIssuesReferences: {nodes: .closingIssuesReferences}}}}}' "$tmp/pr.json" | jq -r "\${@: -1}" ;;
+  "api graphql") [[ " \$* " == *" n=7 "* && " \$* " == *" owner={owner} "* && " \$* " == *" name={repo} "* ]] || exit 1
+    jq -r '{data: {repository: {nameWithOwner: "o/r", defaultBranchRef: {name: "main"}, pullRequest: {baseRefName: (env.gqlbase // .baseRefName), closingIssuesReferences: {nodes: .closingIssuesReferences}}}}}' "$tmp/pr.json" | jq -r "\${@: -1}" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
+# stub sleep: no wait; closes every closing issue when $tmp/closelater exists
+cat >"$tmp/bin/sleep" <<EOF
+#!/usr/bin/env bash
+[[ -e "$tmp/closelater" ]] && jq '.closingIssuesReferences |= map(.state = "CLOSED")' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+exit 0
+EOF
+chmod +x "$tmp/bin/sleep"
 export PATH="$tmp/bin:$PATH"
 
 cd "$tmp/repo"
@@ -41,9 +49,9 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
-    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --argjson cl "${closes:-[]}" \
+    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --argjson cl "${closes:-[]}" --argjson op "${open:-[]}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
-      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: ., repository: {nameWithOwner: "o/r"}})),
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: ., state: (if . as $i | $op | index($i) then "OPEN" else "CLOSED" end), repository: {nameWithOwner: "o/r"}})),
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
       commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
@@ -185,7 +193,7 @@ moved "announce" $'3 Done\n4 Done'
 rm AGENTS.md; onbase
 # an issue of another repo the PR closes is not this board's: no move
 rm -f "$tmp/moved"; closes='[3]' pr 10 src/a.go
-jq '.closingIssuesReferences += [{number: 9, repository: {nameWithOwner: "o/other"}}]' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
+jq '.closingIssuesReferences += [{number: 9, state: "CLOSED", repository: {nameWithOwner: "o/other"}}]' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
 out=$("$script" --merge 7) || { echo "FAIL cross-repo closing issue:"; echo "$out"; fail=1; }
 moved "cross-repo closing issue" "3 Done"
 # a PR into a branch other than the default closes no issue: no move
@@ -201,6 +209,15 @@ rm -f "$tmp/moved"; echo 3 >"$tmp/nomove"; closes='[3,4]' pr 10 src/a.go
 out=$("$script" --merge 7) && grep -qx "warning: #3's card was not moved to Done" <<<"$out" || { echo "FAIL failed move:"; echo "$out"; fail=1; }
 moved "failed move" "4 Done"
 rm "$tmp/nomove"
+# an issue the merge left open is skipped with a note: no add, no move
+rm -f "$tmp/moved"; closes='[3,4]' open='[4]' pr 10 src/a.go
+out=$("$script" --merge 7) && grep -qx 'warning: #4 is still open: its card was not moved' <<<"$out" || { echo "FAIL open closing issue:"; echo "$out"; fail=1; }
+moved "open closing issue" "3 Done"
+# an issue GitHub closes a moment after the merge is asked again, then moved
+rm -f "$tmp/moved"; touch "$tmp/closelater"; closes='[3,4]' open='[4]' pr 10 src/a.go
+out=$("$script" --merge 7) || { echo "FAIL late-closed issue:"; echo "$out"; fail=1; }
+moved "late-closed issue" $'3 Done\n4 Done'
+rm "$tmp/closelater"
 # a failed lookup of the closing issues warns and keeps exit 0
 rm -f "$tmp/moved"; pr 10 src/a.go; jq '.closingIssuesReferences = 5' "$tmp/pr.json" >"$tmp/q" && mv "$tmp/q" "$tmp/pr.json"
 out=$("$script" --merge 7) && grep -q '^warning: ' <<<"$out" || { echo "FAIL failed lookup:"; echo "$out"; fail=1; }
