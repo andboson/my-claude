@@ -118,6 +118,10 @@ check() {
   local ml; mapfile -t ml < <(missing_labels)
   if ((${#ml[@]} == 0)); then echo "pass labels: ${labels[*]}"; else echo "fail labels: missing $(join ", " "${ml[@]}")"; fi
 
+  # the same setting line quick-merge.sh reads; informational, so always pass
+  if grep -qsxF 'flow quick merge: automatic' "$root/AGENTS.md" "$root/CLAUDE.md"; then echo "pass quick merge: automatic"
+  else echo "pass quick merge: suggest"; fi
+
   echo "manual workflows: Item added → To Refine; Auto-add for $repo issues; Pull request linked to issue → To Review; Item closed → Done (Project → Workflows, UI only)"
 }
 

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Init
 
-Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every write waits for the human's yes to that one gap; a passing check is never touched. Run the script with its path relative to this skill's directory.
+Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every write waits for the human's yes to that one gap; a passing check is never touched, except the quick-merge mode, which is a choice rather than a gap. Run the script with its path relative to this skill's directory.
 
 1. **Audit.** Run `../flow/scripts/init.sh`. It is read-only and prints one line per check, `pass|fail <check>: <detail>`; file names match in any case:
    - `steering`: any of AGENTS.md, CLAUDE.md, llms.md, .cursorrules, .github/copilot-instructions.md;
@@ -17,10 +17,11 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `project`: one GitHub Project (v2) linked to the repo, or the one `board.sh` already cached;
    - `status`: its `Status` field holds To Refine, Todo, In Progress, To Review, Done;
    - `labels`: `needs-design`, `needs-info`, `wontfix` exist;
+   - `quick merge`: always passes and carries the mode, `pass quick merge: suggest` or `pass quick merge: automatic` ([quick merge](../flow/SKILL.md#quick-merge));
    - `manual workflows`: the Project's Workflows settings, always printed, never attempted.
 
-   Print the lines as they are. A failing script is a failed init: report its error and stop. No `fail` line → say "All checks pass; nothing to change." and stop.
-2. **Ask.** One question per `fail` line, through the question tool (four per call, the rest in the next call), before any write. The question names the gap; the first option is the fix, marked "(Recommended)", the last is "Skip". "Skip" or no answer writes nothing for that check. A `fail project` line gets its own options instead: run `../flow/scripts/init.sh projects`, offer each listed Project as "Link #N <title>", then "Create new Project '<repo name>'", then "Skip". With several linked Projects, offer just those. Ask about `status` only after the project question is settled, and drop it if the answer creates a Project (create sets the columns).
+   Print the lines as they are. A failing script is a failed init: report its error and stop. No `fail` line and the mode is `automatic` → say "All checks pass; nothing to change." and stop.
+2. **Ask.** One question per `fail` line, through the question tool (four per call, the rest in the next call), before any write. The question names the gap; the first option is the fix, marked "(Recommended)", the last is "Skip". "Skip" or no answer writes nothing for that check. A `fail project` line gets its own options instead: run `../flow/scripts/init.sh projects`, offer each listed Project as "Link #N <title>", then "Create new Project '<repo name>'", then "Skip". With several linked Projects, offer just those. Ask about `status` only after the project question is settled, and drop it if the answer creates a Project (create sets the columns). With `pass quick merge: suggest`, also ask "When a PR passes quick merge, should flow merge it?" with the options "Suggest the merge (Recommended)" (writes nothing), "Merge automatically" and "Skip" (writes nothing).
 3. **Fix** each accepted gap, in this order, and nothing else:
    - `steering`: scan the repo (README, manifest files, top-level layout, build and test commands) and draft an AGENTS.md: what the repo is, how to build, test and lint it, its layout, conventions you see in the code. Show the draft, and write it only on a second yes.
    - `architecture`: the same, as ARCHITECTURE.md: the components, what each owns, how they talk, where data lives. Show, then write on yes.
@@ -30,6 +31,7 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `project`: `../flow/scripts/init.sh link N` for an existing Project, or `../flow/scripts/init.sh create` for a new one named after the repo, with the five Status columns. Either caches the project, so `board.sh` no longer asks which.
    - `status`: `../flow/scripts/init.sh options` adds the missing columns, keeping existing ones and their cards.
    - `labels`: `../flow/scripts/init.sh labels` creates the missing ones and leaves the rest alone.
+   - `quick merge`, on "Merge automatically": say that flow will then merge every PR that passes quick merge without asking, and ask for a second yes. On it, append the line `flow quick merge: automatic` on its own, no backticks or bullet, to AGENTS.md if it exists, otherwise CLAUDE.md, otherwise a new AGENTS.md.
 4. **Report** what changed, each skipped gap, and the `manual workflows` line as steps for the human: in the Project's Workflows settings, *Item added* → To Refine, *Auto-add* for the repo's issues, *Pull request linked to issue* → To Review, *Item closed* → Done.
 
-Done when every `fail` line has been put to the human, and each accepted fix is written.
+Done when every `fail` line, and the quick-merge question in `suggest` mode, has been put to the human, and each accepted fix is written.

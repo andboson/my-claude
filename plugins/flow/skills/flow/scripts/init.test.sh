@@ -53,7 +53,8 @@ setup() { # bare repo, no docs, no board
 setup
 out=$("$here/init.sh")
 for c in steering architecture glossary scope project status labels; do has "fail $c"; done
-lacks "pass "
+lacks "pass s"; lacks "pass a"; lacks "pass g"; lacks "pass p"; lacks "pass l"
+has "pass quick merge: suggest"
 has "manual workflows: Item added"
 [[ -z $(writes) ]] || { echo "FAIL check wrote: $(writes)"; fail=1; }
 
@@ -62,6 +63,14 @@ for f in AGENTS.md CLAUDE.md llms.md .cursorrules .github/copilot-instructions.m
   setup; mkdir -p .github; echo "src/" >"$f"
   out=$("$here/init.sh"); has "pass steering: $f"
 done
+
+# quick merge: automatic when AGENTS.md or CLAUDE.md holds the exact setting line
+for f in AGENTS.md CLAUDE.md; do
+  setup; printf 'src/ holds the code.\n\nflow quick merge: automatic\n' >"$f"
+  out=$("$here/init.sh"); has "pass quick merge: automatic"
+done
+setup; echo 'src/, and `flow quick merge: automatic`' >AGENTS.md
+out=$("$here/init.sh"); has "pass quick merge: suggest"
 
 # architecture: ARCHITECTURE.md or docs/architecture*; glossary: GLOSSARY.md
 setup; mkdir docs; echo src >docs/architecture-overview.md; echo src >GLOSSARY.md
@@ -152,7 +161,7 @@ echo '{"data":{"repository":{"projectsV2":{"nodes":[{"id":"P3","number":3,"title
 opts "${all5[@]}" >"$tmp/state/status"
 out=$("$here/init.sh")
 lacks "fail "
-for c in steering architecture glossary "stale AGENTS.md" "stale ARCHITECTURE.md" "stale GLOSSARY.md" scope project status labels; do has "pass $c"; done
+for c in steering architecture glossary "stale AGENTS.md" "stale ARCHITECTURE.md" "stale GLOSSARY.md" scope project status labels "quick merge: suggest"; do has "pass $c"; done
 [[ -z $(writes) ]] || { echo "FAIL check wrote: $(writes)"; fail=1; }
 
 ((fail)) && exit 1

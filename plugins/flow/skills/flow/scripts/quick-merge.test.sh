@@ -5,7 +5,7 @@ script=$(cd "$(dirname "$0")" && pwd)/quick-merge.sh
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/repo"
 
-# stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges
+# stub gh: answers from $tmp/pr.json, $tmp/diff and $tmp/repo.json; logs merges and comments
 cat >"$tmp/bin/gh" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
@@ -13,6 +13,7 @@ case "\$1 \$2" in
   "pr diff") cat "$tmp/diff" ;;
   "repo view") jq -r "\${@: -1}" "$tmp/repo.json" ;;
   "pr merge") grep -qx -- "\$4" "$tmp/reject" 2>/dev/null && exit 1; echo "\$*" >"$tmp/merged" ;;
+  "pr comment") echo "\$*" >"$tmp/comment" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
@@ -30,11 +31,11 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
-    --argjson k "${checks:-$green}" \
+    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" \
     '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
-      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k,
+      isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"},
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
-      commits: [{messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
+      commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
 }
 fail=0
 expect() { # expect VERDICT [FAILING-ITEM]
@@ -82,14 +83,21 @@ rm "$tmp/diff"  # the stub's gh pr diff now fails, as GitHub does over its size 
 pr 10 CHANGELOG.md;                              expect "needs review" "no breaking CHANGELOG entry (diff unreadable)"
 
 
-# --merge picks merge commit, then squash, then rebase, on the checked head
-pr 10 src/a.go
-for c in '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true} merge' \
-         '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true} squash' \
-         '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true} rebase'; do
-  echo "${c% *}" >"$tmp/repo.json"; rm -f "$tmp/merged"
-  "$script" --merge 7 >/dev/null
-  [[ $(<"$tmp/merged") == "pr merge 7 --${c##* } --match-head-commit abc123" ]] || { echo "FAIL merge method ${c##* }: $(<"$tmp/merged")"; fail=1; }
+# --merge picks merge commit, then squash, then rebase, on the checked head, and prints
+# the method, the merge commit and the revert command that undoes that method
+ncommits=2 pr 10 src/a.go
+for c in '{"mergeCommitAllowed":true,"squashMergeAllowed":true,"rebaseMergeAllowed":true}|merge|git revert -m 1 def456' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":true}|squash|git revert def456' \
+         '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":true}|rebase|git revert def456 def456~1'; do
+  IFS='|' read -r allowed method revert <<<"$c"
+  echo "$allowed" >"$tmp/repo.json"; rm -f "$tmp/merged" "$tmp/comment"
+  out=$("$script" --merge 7)
+  [[ $(<"$tmp/merged") == "pr merge 7 --$method --match-head-commit abc123" ]] || { echo "FAIL merge method $method: $(<"$tmp/merged")"; fail=1; }
+  for l in "method: $method" "merge commit: def456" "revert: $revert"; do
+    grep -qxF "$l" <<<"$out" || { echo "FAIL $method output lacks '$l':"; echo "$out"; fail=1; }
+  done
+  # the human's pick posts no announcement
+  [[ ! -e $tmp/comment ]] || { echo "FAIL --merge commented: $(<"$tmp/comment")"; fail=1; }
 done
 echo '{"mergeCommitAllowed":false,"squashMergeAllowed":false,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
 rm -f "$tmp/merged"
@@ -109,6 +117,30 @@ if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merge
 # --merge refuses a PR whose head has no flow/review success
 rm -f "$tmp/merged"; checks='[{"name":"test","conclusion":"SUCCESS"}]' pr 10 src/a.go
 if "$script" --merge 7 >/dev/null || [[ -e $tmp/merged ]]; then echo "FAIL merged an unreviewed head"; fail=1; fi
+
+# mode: suggest unless AGENTS.md or CLAUDE.md holds the exact setting line
+pr 10 src/a.go
+out=$("$script" 7); grep -qx 'mode: suggest' <<<"$out" || { echo "FAIL no setting, mode:"; echo "$out"; fail=1; }
+echo '`flow quick merge: automatic`' >AGENTS.md
+out=$("$script" 7); grep -qx 'mode: suggest' <<<"$out" || { echo "FAIL inexact setting line, mode:"; echo "$out"; fail=1; }
+for f in AGENTS.md CLAUDE.md; do
+  rm -f AGENTS.md CLAUDE.md; printf '# Repo\n\nflow quick merge: automatic\n' >"$f"
+  out=$("$script" 7); grep -qx 'mode: automatic' <<<"$out" || { echo "FAIL setting in $f, mode:"; echo "$out"; fail=1; }
+done
+
+# --merge --announce merges and comments, only in automatic mode
+echo '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":false}' >"$tmp/repo.json"
+rm -f "$tmp/merged" "$tmp/comment"
+out=$("$script" --merge --announce 7)
+[[ -e $tmp/merged ]] || { echo "FAIL --announce did not merge:"; echo "$out"; fail=1; }
+[[ $(<"$tmp/comment") == "pr comment 7 --body Merged automatically by flow: quick merge passed (awaiting merge, small blast radius, two-way door) on abc123. Revert: git revert def456." ]] \
+  || { echo "FAIL announcement: $(<"$tmp/comment")"; fail=1; }
+# a failing checklist item: no merge, no comment, even in automatic mode
+rm -f "$tmp/merged" "$tmp/comment"; checks='[{"name":"test","conclusion":"FAILURE"},'"$rev"']' pr 10 src/a.go
+if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged a failing PR"; fail=1; fi
+# suggest mode: --announce refuses before merging
+rm -f CLAUDE.md "$tmp/merged" "$tmp/comment"; pr 10 src/a.go
+if "$script" --merge --announce 7 >/dev/null || [[ -e $tmp/merged || -e $tmp/comment ]]; then echo "FAIL auto-merged in suggest mode"; fail=1; fi
 
 # without --merge it never merges
 rm -f "$tmp/merged"; pr 10 src/a.go; "$script" 7 >/dev/null
