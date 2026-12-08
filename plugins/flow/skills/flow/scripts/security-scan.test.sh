@@ -131,6 +131,25 @@ put docker/prod 'MISCONF DS-TARGET HIGH root'; commit target; run
 check "link target" "$rc $out" '0 security scan: trivy
 high · DS-TARGET in app.Dockerfile: root'
 
+# an unchanged link to nowhere is no change
+repo; ln -s nowhere gone.Dockerfile; commit link; git push -q origin HEAD:main; put src/a.go 'package b'; commit code; run
+check "unchanged dangling link" "$rc $out" "0 security scan: nothing to scan"
+
+# a submodule with a scanned name is not a file
+repo; git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),deps.lock"; git -c user.name=t -c user.email=t@t commit -qm sub
+mkdir deps.lock; put Dockerfile.new 'MISCONF DS-SUB LOW s'; git add Dockerfile.new; git -c user.name=t -c user.email=t@t commit -qm d; run
+check "submodule" "$rc $out" '0 security scan: trivy
+low · DS-SUB in Dockerfile.new: s'
+
+# a path git quotes is never silently left out
+repo; put 'a"b/Dockerfile' 'MISCONF DS-Q HIGH q'; commit quoted; run
+check "quoted path" "$rc $out" '1 failure: cannot read a\"b/Dockerfile on the PR head'
+
+# only comments are rewritten: an image named trivy stays itself
+repo; put Dockerfile 'MISCONF DS-IMG LOW FROM aquasec/trivy:latest'; commit img; run
+check "image name" "$rc $out" '0 security scan: trivy
+low · DS-IMG in Dockerfile: FROM aquasec/trivy:latest'
+
 # an object git can't read is a failure, not a file to leave out
 repo; put Dockerfile 'FROM gone'; commit d; o=$(git rev-parse HEAD:Dockerfile); rm -f ".git/objects/${o:0:2}/${o:2}"; run
 check "unreadable object" "$rc $out" "1 failure: cannot read Dockerfile on the PR head"

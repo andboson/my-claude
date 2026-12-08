@@ -19,7 +19,9 @@ deps() { grep -iE '(^|/)(go\.(mod|sum)|package\.json|[^/]*lock[^/]*\.(json|yaml|
 # case matters here, so that docs/dockerfile.md is not a Dockerfile; *.dockerignore
 # is BuildKit's ignore file
 dockerfiles() { grep -E '(^|/)(Dockerfile(\.[^/]*)?|dockerfile|[^/]*\.[Dd]ockerfile|Containerfile)$' | grep -v '\.dockerignore$' || true; }
-scanned() { local paths; paths=$(cat); { deps <<<"$paths"; dockerfiles <<<"$paths"; } }
+# git quotes a path holding ", \ or a control character; unquoted here so it still matches,
+# and the scan then fails on it instead of leaving it out
+scanned() { local paths; paths=$(sed -E 's/^"(.*)"$/\1/'); { deps <<<"$paths"; dockerfiles <<<"$paths"; } }
 case ${1:-} in deps | dockerfiles) "$1"; exit ;; esac
 (($# == 1)) || { echo "usage: security-scan.sh M" >&2; exit 2; }
 m=$1
@@ -31,12 +33,18 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 fork=$(git merge-base "origin/$base" HEAD) || die "no merge base with origin/$base"
 changed=$(git -c core.quotePath=false diff --no-renames --name-only "$fork" HEAD) || die "cannot diff against origin/$base"
-# resolve REV:PATH: the object it names, symlinks followed
-resolve() { git cat-file --batch-check --follow-symlinks <<<"$1"; }
+# target REV:PATH: the object it leads to, symlinks followed, or "none". git's answer
+# for a link that leads nowhere repeats REV, so it can't be compared as is
+target() {
+  local info
+  info=$(git cat-file --batch-check --follow-symlinks <<<"$1") || return
+  info=${info%%$'\n'*}
+  case $info in *" blob "* | *" tree "*) echo "${info%% *}" ;; *) echo none ;; esac
+}
 # a link with a scanned name changes when its target does, though its name is not in the diff
 links=$(git -c core.quotePath=false ls-tree -r --full-tree HEAD | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
 while IFS= read -r f; do
-  [[ -z $f || $(resolve "HEAD:$f") == "$(resolve "$fork:$f")" ]] || changed+=$'\n'$f
+  [[ -z $f || $(target "HEAD:$f") == "$(target "$fork:$f")" ]] || changed+=$'\n'$f
 done <<<"$links"
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
@@ -45,22 +53,26 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 db=()
 # scan REV NAME LABEL: trivy's report on REV's manifests and Dockerfiles in $tmp/NAME.json
 scan() {
-  local f files info oid type error rc=0 dir=$tmp/$2
+  local f files mode oid error rc=0 dir=$tmp/$2
   mkdir "$dir"
   # committed files only, and only these: no trivy.yaml or .trivyignore from the PR
   files=$(git -c core.quotePath=false ls-tree -r --full-tree --name-only "$1" | scanned) || die "cannot list the files on $3"
   while IFS= read -r f; do
     [[ -n $f ]] || continue
-    info=$(resolve "$1:$f") || die "cannot read $f on $3"
-    read -r oid type _ <<<"$info"
-    case "$oid $type" in
-      *" blob") ;;
-      dangling* | symlink* | loop* | notdir* | *" tree") continue ;; # a link to no file in the repo
+    read -r mode _ oid _ <<<"$(git ls-tree --full-tree "$1" -- "$f")"
+    case $mode in
+      100*) ;;
+      120000)
+        oid=$(target "$1:$f") || die "cannot read $f on $3"
+        [[ $oid != none ]] || continue # a link to no file in the repo
+        [[ $(git cat-file -t "$oid") == blob ]] || continue # a link to a directory
+        ;;
+      160000) continue ;; # a submodule, not a file
       *) die "cannot read $f on $3" ;;
     esac
     mkdir -p "$dir/$(dirname "$f")"
     # no inline ignores either: on every side, so the sides stay comparable
-    git cat-file blob "$oid" | sed -E 's/(trivy|tfsec):/\1-kept:/g' >"$dir/$f" || die "cannot read $f on $3"
+    git cat-file blob "$oid" | sed -E '/#|\/\//s/(trivy|tfsec):/\1-kept:/g' >"$dir/$f" || die "cannot read $f on $3"
   done <<<"$files"
   (cd "$dir" && trivy fs --scanners vuln,misconfig --misconfig-scanners dockerfile --include-dev-deps \
     --file-patterns 'pip:(?i)requirements[^/]*\.txt' --file-patterns 'dockerfile:(^|/)dockerfile$' \

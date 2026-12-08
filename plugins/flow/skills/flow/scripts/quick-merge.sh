@@ -129,6 +129,8 @@ fi
 none "no CI config changed" \
   '^\.github/|(^|/)(\.gitlab-ci\.yml|\.circleci/|\.travis\.yml|Jenkinsfile|azure-pipelines\.yml|\.buildkite/)' -i <<<"$files"
 # the same file sets the security scan runs on
+# ponytail: by name, so a change to only a linked Dockerfile's target passes; resolve
+# the head's links here, as security-scan.sh does, if that matters
 scan=$(dirname "$0")/security-scan.sh
 # assigned first: a filter that fails inside a here-string would pass its item
 deps=$("$scan" deps <<<"$files") || deps="filter failed"

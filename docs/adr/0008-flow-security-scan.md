@@ -25,4 +25,4 @@ The verify stage reviews the diff and watches CI. Nothing looks for vulnerable d
 - `trivy` reads no manifest without versions (a `package.json` with no lockfile) and skips a corrupt lockfile silently.
 - A finding the maintainer would accept leaves `flow/review` at `failure`, so quick merge never offers that PR.
 - A PR that repairs or deletes a file trivy couldn't parse on the base fails too: that file has no baseline.
-- Quick merge goes by file name, so a change to only the target of a symlinked Dockerfile passes it; the scan still runs and a High or Critical finding fails `flow/review`.
+- Quick merge goes by file name, so a change to only the target of a symlinked Dockerfile passes it; with `trivy` installed the scan still runs and a High or Critical finding fails `flow/review`, without it nothing checks that change.
