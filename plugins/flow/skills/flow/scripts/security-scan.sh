@@ -48,13 +48,15 @@ target() {
   esac
 }
 # a link with a scanned name changes when its target does, though its name is not in the diff
-links=$(git ls-tree -r -z --full-tree HEAD | tr '\0' '\n' | { grep '^120000 ' || true; } | cut -f2- | scanned) || die "cannot list the links on the PR head"
-while IFS= read -r f; do
-  [[ -n $f ]] || continue
+while IFS= read -r -d '' entry; do
+  f=${entry#*$'\t'}
+  [[ $entry == "120000 "* && -n $(scanned <<<"$f") ]] || continue
+  # cat-file reads lines: count such a link as changed, so the scan refuses its name
+  [[ $f != *$'\n'* ]] || { changed+=$'\n'$f; continue; }
   now=$(target "HEAD:$f") || die "cannot read $f on the PR head"
   # an unreadable target is scanned too, and fails there
   [[ $now != missing && $now == "$(target "$fork:$f")" ]] || changed+=$'\n'$f
-done <<<"$links"
+done < <(git ls-tree -r -z --full-tree HEAD)
 [[ -n $(scanned <<<"$changed") ]] || { echo "security scan: nothing to scan"; exit 0; }
 command -v trivy >/dev/null || { echo "security scan skipped: trivy not installed"; exit 0; }
 
