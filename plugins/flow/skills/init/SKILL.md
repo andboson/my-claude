@@ -17,7 +17,7 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `project`: one GitHub Project (v2) linked to the repo, or the one `board.sh` already cached;
    - `status`: its `Status` field holds To Refine, Todo, In Progress, To Review, Done;
    - `labels`: `needs-design`, `needs-info`, `wontfix` exist;
-   - `quick merge`: always passes and carries the mode, `pass quick merge: suggest` or `pass quick merge: automatic` ([quick merge](../flow/SKILL.md#quick-merge));
+   - `quick merge`: always passes and carries the mode, `pass quick merge: suggest` or `pass quick merge: automatic` ([quick merge](../flow/references/quick-merge.md));
    - `manual workflows`: the Project's Workflows settings, always printed, never attempted.
 
    Print the lines as they are. A failing script is a failed init: report its error and stop. No `fail` line and the mode is `automatic` → say "All checks pass; nothing to change." and stop.
