@@ -14,17 +14,21 @@
 # on the human's pick of "Merge PR #M".
 # With --merge --announce, the automatic merge: refuses unless the mode is
 # automatic, merges as --merge does, then posts the "Merged automatically by flow"
-# comment on the PR.
-# Usage: quick-merge.sh M | quick-merge.sh --merge [--announce] M
+# comment on the PR. --merge --pickup is pickup's merge of a small-lane PR: the same
+# in either mode, since running pickup is the human's standing yes (ADR 0005).
+# ponytail: --pickup trusts its caller to have checked the small lane, since a brief
+# has no machine-readable lane field; add one and check it here if a misread merges.
+# Usage: quick-merge.sh M | quick-merge.sh --merge [--announce|--pickup] M
 set -euo pipefail
 
 if [[ ${1:-} == --merge ]]; then
-  announce=""; [[ ${2:-} == --announce ]] && { announce=1; shift; }
-  (($# == 2)) || { echo "usage: quick-merge.sh --merge [--announce] M" >&2; exit 2; }
+  announce="" anymode=""
+  case ${2:-} in --announce) announce=1; shift ;; --pickup) announce=1 anymode=1; shift ;; esac
+  (($# == 2)) || { echo "usage: quick-merge.sh --merge [--announce|--pickup] M" >&2; exit 2; }
   m=$2
   out=$("$0" "$m")
   grep -qx 'verdict: quick merge' <<<"$out" || { printf '%s\nNot merged.\n' "$out"; exit 1; }
-  if [[ -n $announce ]] && ! grep -qx 'mode: automatic' <<<"$out"; then
+  if [[ -n $announce && -z $anymode ]] && ! grep -qx 'mode: automatic' <<<"$out"; then
     printf '%s\nNot merged: the mode is not automatic.\n' "$out"; exit 1
   fi
   head=$(sed -n 's/^head: //p' <<<"$out")

@@ -114,7 +114,7 @@ Rule zero: **a stage reads the previous stage's artifact, never the chat.** Ever
 | `ready` | agent brief approved | an agent picks it up | Todo |
 | `building` | branch, no PR yet | PR opened, ready for review | In Progress |
 | `verifying` | open PR whose CI isn't green yet, whose current head has no `flow/review` = `success`, has changes requested, or was turned back into a draft; agent fixing | CI green, `flow/review` = `success` on the current head, AC in PR body | To Review |
-| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges (flow does, for a quick merge in automatic mode) | To Review |
+| `awaiting-merge` | open PR, not a draft, CI green, `flow/review` = `success` on the current head, no changes requested | **human** merges (or flow, on a [standing yes](#gates)) | To Review |
 | `done` | merged | — | Done |
 | `rejected` | won't do; reason in the issue | — | Done + `wontfix`, closed as not planned |
 
@@ -135,7 +135,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 
 ## Gates
 
-Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](#quick-merge) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. A repo whose AGENTS.md or CLAUDE.md holds `flow quick merge: automatic` has given a standing yes for PRs that pass quick merge, and flow merges those without asking; every PR that needs review still waits for the human. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
+Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awaiting-merge → done`). For a [quick merge](#quick-merge) the agent runs the merge, but only after the human picks "Merge PR #M": that pick, not the agent, passes the gate. A repo whose AGENTS.md or CLAUDE.md holds `flow quick merge: automatic` has given a standing yes for PRs that pass quick merge, and flow merges those without asking; running pickup gives one for small-lane PRs. A PR that needs review waits. Everything else is automated: the repo's checks, CI, review. Add a checkpoint only after an automated one let something bad through.
 
 ## WIP limits
 
@@ -154,7 +154,7 @@ Agent WIP is cheap; the human's isn't. `awaiting-merge` ≤ 3 (full → no new P
 
 Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
 
-Ask first: merging (the "Merge PR #M" choice is that ask; in automatic mode, a PR that passes quick merge is merged without asking), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
+Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pickup's [yes](#gates) skips it), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 
 ## Board
 
