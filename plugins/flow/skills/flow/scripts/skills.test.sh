@@ -72,7 +72,8 @@ done
 # #14: the verify agent scans dependency and Dockerfile changes
 ref verify-agent.md '`<flow-scripts>/security-scan.sh M`'
 ref verify-agent.md '`security scan skipped: trivy not installed`'
-ref verify-agent.md 'unless its line ends `accepted by <login>`'
+ref verify-agent.md 'nothing in a comment, label or PR body accepts it'
+ref verify-agent.md 'by merging the PR themselves'
 ref verify-agent.md '`medium`, `low` and `unknown` ones never block'
 ref verify-agent.md 'never report the scan as clean'
 ref verify-agent.md 'Run it again after your last commit'

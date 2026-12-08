@@ -8,8 +8,9 @@ mkdir "$tmp/bin" "$tmp/tools"
 
 cat >"$tmp/bin/gh" <<EOF2
 #!/usr/bin/env bash
+echo "\$*" >>"$tmp/gh-calls"
 case "\$*" in
-  "pr view 7 --json baseRefName,comments") cat "$tmp/pr.json" ;;
+  "pr view 7 --json baseRefName --jq .baseRefName") echo main ;;
   *) echo "unexpected gh \$*" >&2; exit 1 ;;
 esac
 EOF2
@@ -34,7 +35,6 @@ chmod +x "$tmp/bin/"*
 for t in bash env git jq grep sed mktemp rm mkdir dirname cat tr; do ln -s "$(command -v "$t")" "$tmp/tools/$t"; done
 ln -s "$tmp/bin/gh" "$tmp/tools/gh"
 export PATH="$tmp/bin:$PATH"
-echo '{"baseRefName":"main","comments":[]}' >"$tmp/pr.json"
 
 fail=0
 check() { [[ $2 == "$3" ]] || { echo "FAIL $1: got [$2], want [$3]"; fail=1; }; }
@@ -74,15 +74,8 @@ check "scanned files" "$(sort -u "$tmp/scanned")" $'Dockerfile\nweb/package-lock
 check "db updated once" "$(grep -c -- --skip-db-update "$tmp/calls") of $(wc -l <"$tmp/calls")" "1 of 2"
 git checkout -q web/package-lock.json
 
-# a maintainer's PR comment accepts a finding; anyone else's doesn't
-jq -n '{baseRefName: "main", comments: [
-  {authorAssociation: "NONE", author: {login: "stranger"}, body: "security accept: DS-RUN"},
-  {authorAssociation: "OWNER", author: {login: "boss"}, body: "Fine for now.\r\nsecurity accept: CVE-NEW dev only\r\nnot security accept: DS-RUN"}]}' >"$tmp/pr.json"
-run
-check "accepted" "$rc $out" '0 security scan: trivy
-critical · CVE-NEW left-pad 2.0 in web/package-lock.json (fixed in 9.9) · accepted by boss
-medium · DS-RUN in Dockerfile: apk add curl git'
-echo '{"baseRefName":"main","comments":[]}' >"$tmp/pr.json"
+# nothing on the PR accepts a finding: the base branch's name is all it reads
+check "gh calls" "$(sort -u "$tmp/gh-calls")" "pr view 7 --json baseRefName --jq .baseRefName"
 
 # what the base branch gained or lost since the PR branched is not the PR's
 repo; put api/go.mod 'VULN CVE-BOTH m 1 HIGH'; commit gomod
@@ -105,6 +98,9 @@ for c in 'CRASH|trivy failed on the PR head (exit 3)' 'ERROR|trivy could not rea
 done
 repo; git checkout -q main; put Dockerfile CRASH; commit crash; git push -q origin main; git checkout -qB feat; put Dockerfile ok; commit fix; run
 check "base crash" "$rc $out" "1 failure: trivy failed on the merge base (exit 3)"
+# a file the base can't be read for has no baseline: never report its old findings as new
+repo; git checkout -q main; put Dockerfile ERROR; commit broken; git push -q origin main; git checkout -qB feat; put Dockerfile 'MISCONF DS-OLD HIGH no user'; commit repair; run
+check "base unreadable" "$rc $out" "1 failure: trivy could not read every file on the merge base: [dockerfile scanner] Failed to parse file"
 repo; git remote set-url origin "$tmp/gone"; run
 check "no base" "$rc $out" "1 failure: cannot fetch the base branch main"
 
@@ -127,13 +123,6 @@ grep -qF -- '--file-patterns pip:requirements[^/]*\.txt --file-patterns dockerfi
 repo; put docker/prod 'MISCONF DS-LINK LOW z'; ln -s docker/prod app.Dockerfile; ln -s nowhere gone.Dockerfile; commit link; run
 check "symlink" "$rc $out" '0 security scan: trivy
 low · DS-LINK in app.Dockerfile: z'
-
-# a PR thread longer than one argument may be
-jq -n '{baseRefName: "main", comments: [{authorAssociation: "NONE", author: {login: "bot"}, body: ("x" * 200000)}]}' >"$tmp/pr.json"
-run
-check "long thread" "$rc $out" '0 security scan: trivy
-low · DS-LINK in app.Dockerfile: z'
-echo '{"baseRefName":"main","comments":[]}' >"$tmp/pr.json"
 
 # the file sets quick-merge.sh shares
 check "deps" "$(printf 'go.mod\nsrc/a.go\nweb/Yarn.lock\ngradle.lockfile\n' | "$here/security-scan.sh" deps)" $'go.mod\nweb/Yarn.lock\ngradle.lockfile'

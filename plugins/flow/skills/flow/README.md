@@ -93,7 +93,7 @@ After a PR opens, a background **verify agent** reviews it independently: it rea
 
 ### Security scan
 
-When a PR changes a dependency manifest, lockfile or Dockerfile, the verify agent also scans those files with [`trivy`](https://trivy.dev), if it is installed, and reports only what the PR adds. A new High or Critical finding is fixed, or holds `flow/review` at `failure` until you accept it: comment `security accept: <ID> <reason>` on the PR and pick "Re-run review". Lower ones are listed in the PR body. Without `trivy` the PR says `security scan skipped: trivy not installed`; a scan that fails is a `failure`. See [ADR 0008](../../../../docs/adr/0008-flow-security-scan.md).
+When a PR changes a dependency manifest, lockfile or Dockerfile, the verify agent also scans those files with [`trivy`](https://trivy.dev), if it is installed, and reports only what the PR adds. A new High or Critical finding is fixed, or holds `flow/review` at `failure`. To accept one, merge the PR yourself in GitHub: no comment or label does it, since agents post with your account. Lower ones are listed in the PR body. Without `trivy` the PR says `security scan skipped: trivy not installed`; a scan that fails is a `failure`. See [ADR 0008](../../../../docs/adr/0008-flow-security-scan.md).
 
 ### External review command
 
