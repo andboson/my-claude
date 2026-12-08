@@ -10,7 +10,7 @@ metadata:
 
 # Triage
 
-Moves issues out of the `new` state. [The flow](../flow/SKILL.md#the-flow) defines the states, lanes, definition of ready, authorization and board (columns, labels). Move cards with `../flow/scripts/move.sh N "<column>"` and read the board with `../flow/scripts/board.sh`, paths relative to this skill's directory.
+Moves issues out of the `new` state. [The flow](../flow/SKILL.md#the-flow) defines the states, lanes, definition of ready, authorization and board (columns, labels). Move cards with `../flow/scripts/move.sh N "<column>"` and read the board with `../flow/scripts/board.sh`, paths relative to this skill's directory. A skill name that isn't found: [skill names](../flow/references/skill-names.md).
 
 Every comment posted during triage starts with:
 

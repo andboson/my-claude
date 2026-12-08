@@ -87,6 +87,25 @@ done < <(find "$repo/plugins" "$repo/docs" -name '*.md' -not -path '*/node_modul
 for t in '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
+# #38: harnesses without `plugin:skill` names (OMP) reach one fallback rule, briefs included
+rule='skill-names.md'
+for t in '`../../<skill>/SKILL.md`' 'Never load the bare name' 'try the bare `<skill>`' 'comes from `<plugin>`' '`disable-model-invocation: true`'; do ref $rule "$t"; done
+for f in flow/SKILL.md triage/SKILL.md implement/SKILL.md init/SKILL.md flow/references/shaping.md; do
+  grep -qF "$rule)" "$skills/$f" || { echo "FAIL: $f doesn't link $rule"; fail=1; }
+done
+brief() { grep '^> ' "$skills/flow/references/$1"; }
+carries() {  # brief, path as written, the placeholder's directory
+  brief "$1" | grep -qF -- "\`$2\`" || { echo "FAIL: $1's brief lacks: $2"; fail=1; }
+  [[ -f $3/${2#*>/} ]] || { echo "FAIL: $1's brief names a missing file: $2"; fail=1; }
+}
+carries build.md '<flow-skills>/implement/SKILL.md' "$skills"
+carries build.md "<flow-skills>/flow/references/$rule" "$skills"
+carries verify-agent.md "<flow-scripts>/../references/$rule" "$skills/flow/scripts"
+ref build.md 'as `<flow-skills>`'
+brief build.md | grep -qF 'Call the Skill tool with `flow:implement`' || { echo "FAIL: build.md's brief no longer invokes flow:implement"; fail=1; }
+while IFS= read -r name; do
+  [[ -f $skills/$name/SKILL.md ]] || { echo "FAIL: flow:$name has no $name/SKILL.md"; fail=1; }
+done < <(grep -rhoE --include='*.md' 'flow:[a-z][a-z-]*' "$skills" | cut -d: -f2 | sort -u)
 if bare=$(grep -rn --exclude=skills.test.sh "gh issue view" "$(dirname "$skills")" | grep -v -- '--json'); then
   echo "FAIL: bare gh issue view:"; echo "$bare"; fail=1
 fi
