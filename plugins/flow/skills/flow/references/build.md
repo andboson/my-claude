@@ -4,4 +4,4 @@ Rule zero: the build runs in a fresh agent; the brief is all it needs. A verify 
 
 > Call the Skill tool with `flow:implement` and `#N`. You were started by `/flow` as its subagent: skip the Review step, never ask the human; when something blocks you or you're looping, follow the skill's "Blocked" section. Don't start a verify agent. Report: branch, PR number, each acceptance criterion with the test that covers it, and anything left undone.
 
-When it returns, relay the report in a few lines. A PR was opened or updated → start the [verify agent](verify-agent.md) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1; in [pickup](pickup.md), go to its Report instead.
+When it returns, relay the report in a few lines. A PR was opened or updated → start the [verify agent](verify-agent.md) on it. Blocked → the issue now reads `blocked` (`needs-info` plus a `Blocked:` comment), so routing shows its question. Either way, route again from step 1; in [pickup](../../pickup/SKILL.md), go to its Report instead.

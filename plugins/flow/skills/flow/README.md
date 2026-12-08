@@ -14,7 +14,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
 | `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, and offers to fix each gap |
 | `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
-| `/flow:flow pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it |
+| `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent and starts the verify agent on its PR. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
@@ -23,12 +23,20 @@ After a session has worked on one issue, with none of its agents still running, 
 To pick up `ready` cards on a schedule, run pickup from `/loop` in a clone you don't work in, since the build agent switches branches:
 
 ```
-/loop 1h /flow:flow pickup
+/loop 1h /flow:pickup
 ```
+
+`/loop 1h /flow:flow pickup` still works.
 
 `/loop` runs only while that session stays open, and the verify agents it starts end with it. A cloud routine (`/schedule`) keeps going without you, but its environment needs `gh` with the `project` scope.
 
 Pickup only builds briefs you approved, so both gates stay yours. A blocker ends as `blocked` on the issue, with a `Blocked:` comment for you to answer.
+
+### Stopping pickup
+
+- **A `/loop`:** each run's report ends with a "Stop pickup" button, or, where there's no button, a line saying to type `stop pickup`. Either deletes the loop's job. A verify agent still running finishes on its own.
+- **A run in progress:** press Esc.
+- **A cloud task:** pause or delete it with `/schedule`.
 
 ## States
 

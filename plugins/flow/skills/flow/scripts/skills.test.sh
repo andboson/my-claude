@@ -27,7 +27,6 @@ has flow Gates '`flow quick merge: automatic`'
 has flow Authorization 'automatic mode'
 ref quick-merge.md '`scripts/quick-merge.sh --merge --announce M`'
 ref quick-merge.md 'Merged automatically by flow'
-ref pickup.md '`scripts/quick-merge.sh --merge --announce M`'
 has flow '`/flow` with no issue' '`scripts/quick-merge.sh --merge --announce M`'
 # #37: `/flow init` reaches init through the router where `/flow:init` can't; the link check below skips targets outside flow/, so check the file here
 has flow '`/flow init`' '`:init`'
@@ -36,6 +35,18 @@ has flow '`/flow init`' '](../init/SKILL.md)'
 grep -qx 'name: init' "$skills/init/SKILL.md" || { echo "FAIL: init's name changed"; fail=1; }
 grep -m1 '^description:' "$skills/init/SKILL.md" | grep -qF '`/flow init`' || { echo "FAIL: init's description lacks: \`/flow init\`"; fail=1; }
 grep -qF '`/flow init`' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: \`/flow init\`"; fail=1; }
+# #59: pickup is its own user-invoked skill; the router's `/flow pickup` reads it, and its reports offer a non-blocking Stop
+pk=$skills/pickup/SKILL.md
+fm() { awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "$pk"; }
+for t in 'name: pickup' 'disable-model-invocation: true'; do
+  fm | grep -qx -- "$t" || { echo "FAIL: pickup's frontmatter lacks: $t"; fail=1; }
+done
+fm | grep -q '^description: .' || { echo "FAIL: pickup's frontmatter lacks a description"; fail=1; }
+for t in '`../flow/scripts/quick-merge.sh --merge --announce M`' 'Never with a question that blocks' '"Stop pickup" button' '`stop pickup`' 'delete the one whose prompt runs pickup'; do
+  grep -qF -- "$t" "$pk" || { echo "FAIL: pickup lacks: $t"; fail=1; }
+done
+has flow '`/flow pickup`' '](../pickup/SKILL.md)'
+grep -qF '/loop 1h /flow:pickup' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: /loop 1h /flow:pickup"; fail=1; }
 # #31: the router core stays small, keeps rule zero, and names each reference where it's read
 core=$skills/flow/SKILL.md cap=15000
 size=$(wc -c <"$core")  # bytes: never fewer than chars
@@ -57,7 +68,7 @@ while IFS= read -r src; do
   while IFS= read -r link; do
     path=${link%%#*} anchor=; [[ $link == *#* ]] && anchor=${link#*#}
     target=$(realpath -m "$(dirname "$src")/${path:-${src##*/}}")
-    [[ $target == "$skills/flow"/* ]] || continue
+    [[ $target == "$skills/flow"/* || $target == "$skills/pickup"/* ]] || continue
     if [[ ! -e $target ]]; then echo "FAIL: ${src#"$repo"/} links to missing ${target#"$repo"/}"; fail=1
     elif [[ -n $anchor ]] && ! slugs "$target" | grep -qxF -- "$anchor"; then
       echo "FAIL: ${src#"$repo"/} links to missing heading ${target#"$repo"/}#$anchor"; fail=1
