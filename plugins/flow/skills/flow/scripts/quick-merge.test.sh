@@ -4,7 +4,7 @@ set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/repo" "$tmp/scripts"
-cp "$src/quick-merge.sh" "$src/security-scan.sh" "$tmp/scripts/"; script=$tmp/scripts/quick-merge.sh
+cp "$src/quick-merge.sh" "$src/security-scan.sh" "$src/settings.sh" "$tmp/scripts/"; script=$tmp/scripts/quick-merge.sh
 # stub move.sh: logs each move to $tmp/moved; refuses the issues listed in $tmp/nomove
 cat >"$tmp/scripts/move.sh" <<EOF
 #!/usr/bin/env bash
@@ -163,6 +163,21 @@ for f in AGENTS.md CLAUDE.md; do
   rm -f AGENTS.md CLAUDE.md; printf '# Repo\r\n\r\nflow quick merge: automatic\r\n' >"$f"; onbase
   mode automatic "setting in $f (CRLF)"
 done
+
+# #81: quick_merge in .flow.yml on the base branch; the old line is the fallback, the file wins
+rm -f AGENTS.md CLAUDE.md; onbase
+printf 'quick_merge: automatic\n' >.flow.yml
+mode suggest ".flow.yml only in the checkout, not on the base branch"
+onbase; mode automatic ".flow.yml on the base branch"
+printf '# flow\r\n\r\nboard: github\r\nquick_merge: automatic # we trust CI\r\n' >.flow.yml; onbase
+mode automatic ".flow.yml with CRLF, comments and a blank line"
+printf 'quick_merge: yes\n' >.flow.yml; onbase
+mode suggest "an unknown value"
+printf 'quick_merge: suggest\n' >.flow.yml; echo 'flow quick merge: automatic' >AGENTS.md; onbase
+mode suggest ".flow.yml wins over the old line"
+printf 'board: github\n' >.flow.yml; onbase
+mode automatic "the old line when .flow.yml lacks the key"
+rm -f .flow.yml AGENTS.md; printf '# Repo\r\n\r\nflow quick merge: automatic\r\n' >CLAUDE.md; onbase  # the state the tests below expect
 
 # --merge --announce merges and comments, only in automatic mode
 echo '{"mergeCommitAllowed":false,"squashMergeAllowed":true,"rebaseMergeAllowed":false}' >"$tmp/repo.json"

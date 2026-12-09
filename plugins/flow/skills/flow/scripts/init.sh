@@ -10,6 +10,7 @@
 set -euo pipefail
 here=$(dirname "$0")
 . "$here/lib.sh"
+. "$here/settings.sh"
 owner=${repo%/*}
 columns=("To Refine" Todo "In Progress" "To Review" Done)
 labels=(needs-design needs-info wontfix)
@@ -118,14 +119,10 @@ check() {
   local ml; mapfile -t ml < <(missing_labels)
   if ((${#ml[@]} == 0)); then echo "pass labels: ${labels[*]}"; else echo "fail labels: missing $(join ", " "${ml[@]}")"; fi
 
-  # the same setting line quick-merge.sh reads; informational, so always pass
-  local settings; settings=$(cat "$root/AGENTS.md" "$root/CLAUDE.md" 2>/dev/null | tr -d '\r' || true)
-  if grep -qxF 'flow quick merge: automatic' <<<"$settings"; then echo "pass quick merge: automatic"
-  else echo "pass quick merge: suggest"; fi
-
-  # read by review.sh, from AGENTS.md only; informational, so always pass
-  local review=''
-  if [[ -f $root/AGENTS.md ]]; then review=$("$here/review.sh" setting <"$root/AGENTS.md"); fi
+  # the settings quick-merge.sh and review.sh read, here from the checkout; informational, so always pass
+  local qm review
+  qm=$(tree_setting "$root" quick_merge); review=$(tree_setting "$root" review_command)
+  echo "pass quick merge: ${qm:-suggest}"
   echo "pass review: ${review:-built-in}"
 
   echo "manual workflows: Item added → To Refine; Auto-add for $repo issues; Pull request linked to issue → To Review; Item closed → Done (Project → Workflows, UI only)"

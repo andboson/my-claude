@@ -33,12 +33,14 @@ has() { grep -qF -- "$2" "$1" || { echo "FAIL ${1##*/} lacks: $2"; fail=1; }; }
 lacks() { ! grep -qF -- "$2" "$1" || { echo "FAIL ${1##*/} has: $2"; fail=1; }; }
 
 commit() { git add -A; git -c user.name=t -c user.email=t@t commit -qm "$1"; }
-# repo LINE: LINE in AGENTS.md on the base branch, then a PR branch with one change
+# repo LINE [YML]: LINE in AGENTS.md and YML (printf %b) in .flow.yml on the base branch, then a PR branch with one change
 repo() {
   rm -rf "$tmp/origin" "$tmp/repo" "$tmp/prompt" "$tmp/runs"
   git init -q --bare -b main "$tmp/origin"
   git clone -q "$tmp/origin" "$tmp/repo" 2>/dev/null; cd "$tmp/repo"; git config core.autocrlf false; git config core.safecrlf false; git checkout -qb main
-  printf '# Repo\r\n\r\n%s\r\n' "$1" >AGENTS.md; commit base; git push -q origin main
+  printf '# Repo\r\n\r\n%s\r\n' "$1" >AGENTS.md
+  if [[ -n ${2:-} ]]; then printf '%b' "$2" >.flow.yml; fi
+  commit base; git push -q origin main
   git checkout -qb feat; echo 'spin the widget' >widget; commit widget
 }
 # answer TEXT [RC]; run: sets out and rc
@@ -100,6 +102,36 @@ repo 'flow review command: KEY="a b" MODE=x reviewer'
 answer 'None.'; run
 check "env name" "$rc $out" $'0 review: reviewer\nNone.'
 
+# #81: review_command in .flow.yml on the base branch; the old AGENTS.md line is the fallback
+repo 'src' 'review_command: reviewer -p --tools ""\n'
+answer 'None.'; run
+check "yml" "$rc $out" $'0 review: reviewer\nNone.'
+check "yml args" "$(<"$tmp/args")" '<-p><--tools><>'
+repo 'flow review command: other -p' 'review_command: reviewer\n'
+answer 'None.'; run
+check "yml wins over the old line" "$rc $out" $'0 review: reviewer\nNone.'
+repo "$on" 'board: github\n'
+answer 'None.'; run
+check "old line when yml lacks the key" "$rc $out" $'0 review: reviewer\nNone.'
+# CRLF, comments, blank lines, a trailing comment and a duplicate key (the first wins)
+repo 'src' '# flow\r\n\r\nboard: github\r\nreview_command: reviewer -p # trailing\r\nreview_command: other\r\n'
+answer 'None.'; run
+check "yml CRLF, comments, duplicate" "$rc $out" $'0 review: reviewer\nNone.'
+check "yml args trimmed" "$(<"$tmp/args")" '<-p>'
+# the PR can't name its own reviewer: .flow.yml only counts on the base branch
+repo 'src'
+printf 'review_command: reviewer\n' >.flow.yml; commit "add yml"
+answer 'None.'; run
+check "yml added by the PR" "$rc $out" "0 review: built-in"
+[[ ! -e $tmp/runs ]] || { echo "FAIL a PR's .flow.yml ran the command"; fail=1; }
+# nor change or drop the one the base sets
+repo 'src' 'review_command: reviewer\n'
+printf 'review_command: other\n' >.flow.yml; commit "edit yml"
+answer 'None.'; run
+check "yml edited by the PR" "$rc $out" $'0 review: reviewer\nNone.'
+git rm -q .flow.yml; commit "drop yml"; run
+check "yml dropped by the PR" "$rc $out" $'0 review: reviewer\nNone.'
+
 # a single-branch clone has no origin/main yet; AGENTS.md may be a symlink
 repo "$on"
 git checkout -q main; git mv AGENTS.md CLAUDE.md; ln -s CLAUDE.md AGENTS.md; commit link; git push -q origin main
@@ -116,7 +148,7 @@ check "no brief" "$rc $out" "1 failure: no agent brief on issue #5"
 git remote set-url origin "$tmp/gone"; run
 check "no base" "$rc $out" "1 failure: cannot fetch the base branch main"
 
-# setting: the one reader of the line, shared with init.sh
+# setting: the reader of the old line, kept for callers outside this repo (init.sh reads via settings.sh)
 check "setting" "$(printf 'x\r\nflow review command: omp -p\r\n' | "$here/review.sh" setting)" "omp -p"
 
 ((fail)) && exit 1

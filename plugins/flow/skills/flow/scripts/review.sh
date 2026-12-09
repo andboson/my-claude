@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# The verify agent's external review of PR M for issue N: when AGENTS.md on the
-# PR's base branch holds the line "flow review command: <command>", pipes the
+# The verify agent's external review of PR M for issue N: when .flow.yml on the
+# PR's base branch sets review_command (or, still, AGENTS.md holds the line
+# "flow review command: <command>"; see settings.sh), pipes the
 # agent brief and the diff of the checked-out PR branch to that command, under a
 # 10-minute limit. Prints "review: built-in" when the line is unset; otherwise
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
-# "setting" prints the command named by the AGENTS.md read from stdin.
+# "setting" prints the command named by the old AGENTS.md line, read from stdin.
 # Usage: review.sh N M | review.sh setting <AGENTS.md
 set -euo pipefail
 
-setting() { tr -d '\r' | sed -n 's/^flow review command:[[:space:]]*//p' | sed -n '1s/[[:space:]]*$//p'; }
-if [[ ${1:-} == setting ]]; then setting; exit; fi
+. "$(dirname "$0")/settings.sh"
+if [[ ${1:-} == setting ]]; then old_review_command; exit; fi
 (($# == 2)) || { echo "usage: review.sh N M" >&2; exit 2; }
 n=$1 m=$2
 die() { echo "failure: $*"; exit 1; }
@@ -20,8 +21,7 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
 # read from the base branch, so a PR can't name the command that reviews it
-# --follow-symlinks: AGENTS.md may link to CLAUDE.md; tail drops the "blob" or "missing" header
-cmd=$(git cat-file --batch --follow-symlinks <<<"origin/$base:AGENTS.md" | tail -n +2 | setting)
+cmd=$(base_setting "origin/$base" review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
 # the name goes into the PR body, so skip leading VAR=value words and their values
 name=$(sed -E "s/^([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])*[[:space:]]+)*//" <<<"$cmd")

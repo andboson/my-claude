@@ -3,8 +3,9 @@
 # draft, no changes requested, CI green, flow/review success on the head), a
 # small blast radius and a two-way door. Prints one "pass|fail <item>" line per
 # checklist item, then the head commit checked, the repo's quick-merge mode
-# ("mode: automatic" when AGENTS.md or CLAUDE.md at the root of the base branch
-# holds the line "flow quick merge: automatic", else "mode: suggest"), and "verdict: quick merge"
+# ("mode: automatic" when .flow.yml at the root of the base branch sets quick_merge: automatic,
+# or, still, AGENTS.md or CLAUDE.md there holds the line "flow quick merge: automatic"; see
+# settings.sh; else "mode: suggest"), and "verdict: quick merge"
 # or "verdict: needs review". Exits 0 either way.
 # With --merge, re-runs the checks and, only on a quick-merge verdict, merges the
 # checked head by the first method the repo allows that GitHub accepts: merge
@@ -20,6 +21,7 @@
 # has no machine-readable lane field; add one and check it here if a misread merges.
 # Usage: quick-merge.sh M | quick-merge.sh --merge [--announce|--pickup] M
 set -euo pipefail
+. "$(dirname "$0")/settings.sh"
 
 if [[ ${1:-} == --merge ]]; then
   announce="" anymode=""
@@ -169,6 +171,5 @@ fi
 
 echo "head: $(jq -r .headRefOid <<<"$pr")"
 # the setting counts only on the base branch, so a PR can't switch on its own merge
-settings=$(for f in AGENTS.md CLAUDE.md; do git show "origin/$base:$f" 2>/dev/null || true; done | tr -d '\r')
-if grep -qxF 'flow quick merge: automatic' <<<"$settings"; then echo "mode: automatic"; else echo "mode: suggest"; fi
+if [[ $(base_setting "origin/$base" quick_merge) == automatic ]]; then echo "mode: automatic"; else echo "mode: suggest"; fi
 echo "verdict: $verdict"
