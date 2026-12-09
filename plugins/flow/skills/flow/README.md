@@ -81,7 +81,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
-| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the [security scan](#security-scan) and the CI loop | findings fixed, `flow/review` success on the head, CI green |
+| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the [security scan](#security-scan) and the CI loop | review passed (no `important` finding), `flow/review` success on the head, CI green |
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
@@ -89,7 +89,7 @@ Every PR `flow:implement` opens carries a `Review findings` section: run standal
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
-After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It fixes its findings, adds them to the PR's `Review findings` section, posts them as a PR comment, and sets the commit status `flow/review` on the head: `success` when every finding is fixed, `failure` when one needs you. Then it waits for the checks, fixes failures (up to 3 attempts) and reviews each fix it pushes. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md).
+After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It adds its findings to the PR's `Review findings` section, posts them as a PR comment, then sets the commit status `flow/review` on the head: `success` when it has no `important` finding (nits left unfixed with a reason don't block), `failure` otherwise. It pushes nothing for review findings, so the agent that approves a head never wrote it: a fixer pushes, then a fresh verify agent reviews. Then it waits for the checks and fixes a failing one (up to 3 CI fixes, counted by `ci ·` bullets in the section); a CI fix needs a fresh review. A denied call is reported with its exact text and your next step, never retried. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md) and [ADR 0011](../../../../docs/adr/0011-flow-verify-agent-self-healing.md).
 
 ### Security scan
 
@@ -116,7 +116,7 @@ Installing the plugin authorizes the routine steps, which run without asking:
 - posting pickup's draft brief and adding `needs-design`;
 - pushing the issue's branch;
 - opening a PR ready for review (never a draft) with `Closes #N`;
-- the verify agent's fixes and its `flow/review` status;
+- the fixer's pushes and the verify agent's `flow/review` status;
 - marking a draft PR ready again once review is clean and CI is green.
 
 Branch, commit and PR work goes through `andboson:pr`. Merging (outside automatic quick merge), pushing to the default branch and force-pushing always ask first. A repo's `CLAUDE.md` can override any of this.
