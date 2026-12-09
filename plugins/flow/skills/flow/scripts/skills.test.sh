@@ -36,8 +36,8 @@ has flow '`/flow init`' '`:init`'
 has flow '`/flow init`' '](../init/SKILL.md)'
 [[ -f $skills/init/SKILL.md ]] || { echo "FAIL: the /flow init link target init/SKILL.md is missing"; fail=1; }
 grep -qx 'name: init' "$skills/init/SKILL.md" || { echo "FAIL: init's name changed"; fail=1; }
-grep -m1 '^description:' "$skills/init/SKILL.md" | grep -qF '`/flow init`' || { echo "FAIL: init's description lacks: \`/flow init\`"; fail=1; }
-grep -qF '`/flow init`' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: \`/flow init\`"; fail=1; }
+grep -m1 '^description:' "$skills/init/SKILL.md" | grep -qF '`/skill:flow init`' || { echo "FAIL: init's description lacks: \`/skill:flow init\`"; fail=1; }
+grep -qF '`/skill:flow init`' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: \`/skill:flow init\`"; fail=1; }
 # #59: pickup is its own user-invoked skill; the router's `/flow pickup` reads it, and its reports offer a non-blocking Stop
 pk=$skills/pickup/SKILL.md
 fm() { awk 'NR == 1 && /^---$/ { on = 1; next } on && /^---$/ { exit } on' "$pk"; }
@@ -111,7 +111,7 @@ while IFS= read -r src; do
     fi
   done < <(grep -oE '\]\([^)[:space:]]+\)' "$src" | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^[a-z]+:')
 done < <(find "$repo/plugins" "$repo/docs" -name '*.md' -not -path '*/node_modules/*'; ls "$repo"/{ARCHITECTURE,GLOSSARY,AGENTS}.md)
-for t in '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
+for t in '"What should init set up?"' '"Everything (Recommended)"' '"Reviewer and merge"' '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
 # #38: harnesses without `plugin:skill` names (OMP) reach one fallback rule, briefs included

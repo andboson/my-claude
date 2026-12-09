@@ -45,7 +45,7 @@ Unattended: read [pickup](../pickup/SKILL.md) and follow it in full, not via the
 
 ## `/flow init`
 
-Also `:init` (OMP's `/flow:init`). Read [init](../init/SKILL.md) and follow it in full, not via the Skill tool, then stop.
+Also `:init` (OMP: `/skill:flow init`). Read [init](../init/SKILL.md), follow it in full (no Skill tool), then stop.
 
 ## `/flow stats`
 

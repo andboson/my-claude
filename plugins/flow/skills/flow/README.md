@@ -12,8 +12,8 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 | --- | --- |
 | `/flow:flow #24` | Routes issue #24: reads its state, fixes the card, checks the exit criterion, asks what to do next |
 | `/flow:flow` | What waits on you: PRs to review, briefs to approve, WIP over its limit, cards in the wrong column, the agent queue |
-| `/flow:init` | Sets the repo up: checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
-| `/flow:flow init` | Runs `/flow:init` through the router. Use it where `/flow:init` can't be reached: in OMP, type `/flow init` |
+| `/flow:init` | Sets the repo up. First asks what to set up: everything, the board, the docs, or the reviewer and merge mode. Then checks steering files, architecture doc, glossary, the board, its columns and labels, offers to fix each gap, and asks about [automatic merge](#gates) and an [external review command](#external-review-command) |
+| `/flow:flow init` | Runs `/flow:init` through the router. OMP has no `plugin:skill` commands, so there type `/skill:flow init` (not `/flow:init`, which OMP sends as plain text, nor `/skill:init`, which other plugins' `init` can shadow) |
 | `/flow:flow stats [--since YYYY-MM-DD]` | Time per state, `Blocked:` comments and completed issues per week, last 4 weeks by default. Changes nothing ([ADR 0007](../../../../docs/adr/0007-flow-stats-data-sources.md)) |
 | `/flow:pickup` | Unattended: builds the top `ready` card in a fresh agent, in its own git worktree, and starts the verify agent on its PR. With nothing to build, it drafts a brief for the top `new` card instead. Never asks; skips the run while its last build or verify agent is still going, or 3 PRs already wait for your merge. A build that died is marked `blocked` so you see it. `/flow:flow pickup` still works |
 
