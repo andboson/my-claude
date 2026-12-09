@@ -20,6 +20,7 @@ cat >"$tmp/bin/reviewer" <<EOF2
 cat >"$tmp/prompt"
 printf '<%s>' "\$@" >"$tmp/args"
 echo run >>"$tmp/runs"
+pwd >"$tmp/cwd"; ls -A >"$tmp/ls"
 cat "$tmp/answer"
 exit "\$(cat "$tmp/rc")"
 EOF2
@@ -67,6 +68,11 @@ check "args" "$(<"$tmp/args")" '<-p><--tools><>'
 for t in 'AC: the widget spins' 'Out of scope:** the gadget' '+spin the widget' 'blocker, major, minor, nit' 'severity · description' 'None.'; do has "$tmp/prompt" "$t"; done
 lacks "$tmp/prompt" 'stale AC'; lacks "$tmp/prompt" chatter
 
+# the command runs in an empty directory outside the repo, removed afterwards
+check "cwd outside repo" "$([[ $(<"$tmp/cwd") != "$tmp/repo"* ]] && echo ok)" ok
+check "cwd empty" "$(<"$tmp/ls")" ""
+[[ ! -e $(<"$tmp/cwd") ]] || { echo "FAIL cwd kept after a normal run"; fail=1; }
+
 # the PR diff is the checked-out head's, so a fix just pushed is reviewed; the base moving on is not part of it
 echo 'stop the widget' >>widget; commit fix
 git checkout -q main; echo unrelated >other; commit other; git push -q origin main; git checkout -q feat
@@ -90,12 +96,19 @@ git config --unset diff.external; git config --unset color.ui
 bad() { answer "$2" "${3:-0}"; run; check "$1" "$rc $out" "1 failure: $4"; }
 bad "exit status" 'major · x' 3 'review command reviewer failed (exit 3)'
 bad "empty output" '' 0 'review command reviewer printed nothing'
+[[ ! -e $(<"$tmp/cwd") ]] || { echo "FAIL cwd kept after a failing run"; fail=1; }
 bad "early kill" 'None.' 137 'review command reviewer failed (exit 137)'
 bad "unparseable" $'Looks good to me!\n' 0 'review command reviewer printed neither a finding nor None.'
 printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"
 bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
 has "$tmp/limit" ' 600 bash -c reviewer'
+[[ ! -e $(<"$tmp/cwd") ]] || { echo "FAIL cwd kept after a timeout"; fail=1; }
 rm "$tmp/bin/timeout"
+
+# a relative path can't be found from the empty directory
+repo 'flow review command: ./scripts/review -p'
+answer 'None.'; run
+check "relative path" "$rc $out" "1 failure: review command review not found; it runs outside the repo, name a command on PATH"
 
 # env assignments stay out of the published name
 repo 'flow review command: KEY="a b" MODE=x reviewer'

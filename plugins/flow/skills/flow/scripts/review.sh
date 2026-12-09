@@ -2,7 +2,8 @@
 # The verify agent's external review of PR M for issue N: when .flow.yml on the
 # PR's base branch sets review_command (or, still, AGENTS.md holds the line
 # "flow review command: <command>"; see settings.sh), pipes the
-# agent brief and the diff of the checked-out PR branch to that command, under a
+# agent brief and the diff of the checked-out PR branch to that command, run in
+# an empty temporary directory (so the PR's files can't steer it), under a
 # 10-minute limit. Prints "review: built-in" when the line is unset; otherwise
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
@@ -46,10 +47,14 @@ $brief
 
 $diff"
 
+# start outside the checkout, so the command doesn't pick up the PR's CLAUDE.md, settings or scripts from its cwd
+work=$(mktemp -d) || die "cannot make a temporary directory"
+trap 'rm -rf "$work"' EXIT
 rc=0 SECONDS=0
-out=$(timeout -k 10 600 bash -c "$cmd" <<<"$prompt") || rc=$?
+out=$(cd "$work" && timeout -k 10 600 bash -c "$cmd" <<<"$prompt") || rc=$?
 case $rc in
   0) ;;
+  127) die "review command $name not found; it runs outside the repo, name a command on PATH" ;;
   124) die "review command $name timed out after 10 minutes" ;;
   137) # also an early kill, such as out of memory
     ((SECONDS < 600)) || die "review command $name timed out after 10 minutes"
