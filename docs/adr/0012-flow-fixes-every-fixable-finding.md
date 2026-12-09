@@ -14,4 +14,4 @@ On mock-server PR #60 the verify agent left two findings (`minor`, `nit`) as inl
 
 ## Consequences
 
-- A nit costs one more fixer and review round; 0011's "rounds could not end" is answered by the fixer cap, which exists now.
+- A nit costs one more fixer and review round; 0011's "rounds could not end" is answered by its fixer cap, plus this: after 2 fixer rounds, nits alone no longer set `failure`, so fresh nits can't hold a PR past the cap.

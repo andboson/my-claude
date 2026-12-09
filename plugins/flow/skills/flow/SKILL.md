@@ -24,7 +24,7 @@ This file and the `references/` it names are the flow's single source of truth.
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run their pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn on a line for the human to type when a choice could do it; typed lines are only skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (multi-select can't pre-tick): "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, then restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type when a choice could do it; typed lines are only skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -64,7 +64,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (CI, PR body; review findings start a fixer unasked, [verify agent](#verify-agent); a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
-| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. Any checklist item fails → no merge choice; the summary names the failing item. |
+| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. Never send the human to `/flow` for a merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
 A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A conflict from step 3 has one choice besides "Stop": the fix you propose.
@@ -100,11 +100,11 @@ Silent decisions: none
 Next: add the AC to PR #37's body
 ```
 
-Then the question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
+The question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
-Keep that shape; detail only failed checks. Unconfirmed, move cards only.
+Keep that shape; detail failed checks only. Outside a confirmed run, change only card positions.
 
-A run that leaves a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <reason>`.
+A run leaving a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <why>`.
 
 # The flow
 
