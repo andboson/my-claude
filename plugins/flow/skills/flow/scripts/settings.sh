@@ -14,7 +14,7 @@
 
 # the value of KEY in the .flow.yml on stdin
 yml_value() {
-  tr -d '\r' | sed -nE "/^$1:/{s/^$1:[[:space:]]*//; s/(^|[[:space:]]+)#.*\$//; s/[[:space:]]+\$//; p; q}"
+  tr -d '\r' | sed -E '1s/^\xEF\xBB\xBF//' | sed -nE "/^$1:/{s/^$1:[[:space:]]*//; s/(^|[[:space:]]+)#.*\$//; s/[[:space:]]+\$//; s/^(\"(.*)\"|'(.*)')\$/\2\3/; p; q}"
 }
 # the command of the old "flow review command: <command>" line on stdin
 old_review_command() {
@@ -23,7 +23,8 @@ old_review_command() {
 # setting_from KEY YML AGENTS CLAUDE: the texts of the three files; empty when a file is absent
 setting_from() {
   local v; v=$(yml_value "$1" <<<"$2")
-  if [[ -z $v ]]; then
+  # a key set to nothing still counts as set: it switches the old line off
+  if [[ -z $v ]] && ! tr -d '\r' <<<"$2" | sed '1s/^\xEF\xBB\xBF//' | grep -q "^$1:"; then
     case $1 in
       quick_merge) if grep -qxF 'flow quick merge: automatic' < <(tr -d '\r' <<<"$3"$'\n'"$4"); then v=automatic; fi ;;
       review_command) v=$(old_review_command <<<"$3") ;;  # AGENTS.md only, as before

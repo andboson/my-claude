@@ -30,6 +30,11 @@ check "rc old" "$(setting_from review_command '' $'flow review command: b -p\r\n
 check "rc old is AGENTS only" "$(setting_from review_command '' '' 'flow review command: b -p')" ''
 check "rc yml wins" "$(setting_from review_command 'review_command: a' 'flow review command: b' '')" a
 check "rc fallback when key lacks" "$(setting_from review_command 'board: local' 'flow review command: b' '')" b
+check "quoted" "$(yml_value k <<<'k: "a b"')" 'a b'
+check "single quoted" "$(yml_value k <<<"k: 'a'")" 'a'
+check "bom" "$(yml_value k <<<$'\xEF\xBB\xBFk: v')" v
+check "rc empty key switches the old line off" "$(setting_from review_command 'review_command:' 'flow review command: b' '')" ''
+check "qm quoted" "$(setting_from quick_merge 'quick_merge: "automatic"' '' '')" automatic
 
 ((fail)) && exit 1
 echo "all settings tests passed"
