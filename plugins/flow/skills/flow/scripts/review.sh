@@ -47,7 +47,7 @@ $brief
 
 $diff"
 
-# outside the checkout, so the command can't read the PR's CLAUDE.md, settings or scripts
+# start outside the checkout, so the command doesn't pick up the PR's CLAUDE.md, settings or scripts from its cwd
 work=$(mktemp -d) || die "cannot make a temporary directory"
 trap 'rm -rf "$work"' EXIT
 rc=0 SECONDS=0
