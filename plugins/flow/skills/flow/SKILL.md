@@ -83,7 +83,7 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 
 ## Running a step
 
-- **Skill**: invoke it with the Skill tool and the issue as argument. Name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the exact line to type (`/to-spec #33`) and stop until their next `/flow`.
+- **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
 - **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
