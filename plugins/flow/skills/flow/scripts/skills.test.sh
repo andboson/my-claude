@@ -212,6 +212,7 @@ ref verify-agent.md 'the lines below it are what the PR adds'
 ref verify-agent.md '4 or more'
 ! grep -qF 'It fixes what it finds' "$skills/implement/SKILL.md" || { echo "FAIL: implement's verify message still says the verify agent fixes findings"; fail=1; }
 ref verify-agent.md 'starts no fixer'
+ref verify-agent.md "given [build](build.md)'s brief (so it skips implement's review and starts no verify agent)"
 grep -qF 'fixer loop' "$skills/pickup/SKILL.md" || { echo "FAIL: pickup doesn't run the fixer loop"; fail=1; }
 ls "$repo"/docs/adr/*-flow-verify-agent-self-healing.md >/dev/null 2>&1 || { echo "FAIL: no ADR amending 0001 for the self-healing review"; fail=1; }
 grep -qF 'amended by' "$repo"/docs/adr/0001-flow-verify-agent.md || { echo "FAIL: ADR 0001 doesn't point to its amendment"; fail=1; }
