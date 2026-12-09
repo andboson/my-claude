@@ -13,7 +13,8 @@ Status: accepted (issue #95); amends [0001](0001-flow-verify-agent.md)
 - **Nits don't block.** An unfixed nit with its reason recorded no longer stops `success`, as `medium`, `low` and `unknown` scan findings already did not. `important` or worse, an unmet acceptance criterion or a finding needing a decision still set `failure`.
 - **The record comes before the gate.** The PR body update and the PR comment are separate calls made before the status call, so a denied status loses nothing.
 - **A denial is reported, not worked around.** The agent stops and reports the exact command, the denial's text verbatim and the human's next step (set `flow/review` themselves, or start a fresh review). It never rephrases, splits or retries the call.
-- **The attempt limit counts CI fixes only.** Each CI fix is recorded as a `ci · <check>: description · fixed` bullet in `## Review findings`; with 3 or more, the next failing check sets `failure` naming it. The bullets carry the count across fresh agents.
+- **Both loops are bounded.** The router starts at most 3 fixers for a PR, counted by the PR's `Independent review of` comments: with 4 or more and the latest still `failure`, it reports for the human. Pickup runs the same loop for a `verifying` PR left in `failure`.
+- **The attempt limit counts CI fixes only.** Each CI fix is recorded as a `ci · <check>: description · fix pushed` bullet in `## Review findings`; with 3 or more, the next failing check sets `failure` naming it. The bullets carry the count across fresh agents.
 
 ## Why this replaces 0001's single writer
 

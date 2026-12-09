@@ -156,7 +156,7 @@ Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awa
 
 ## Authorization
 
-Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); post pickup's draft brief with `needs-design`; open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it push its fixes and set the `flow/review` status; push review fixes; mark a draft PR ready once the `verifying` exit passes.
+Installing this plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); post pickup's draft brief with `needs-design`; open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it set the `flow/review` status and push CI fixes; push a fixer's fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pickup's [yes](#gates) skips it), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 

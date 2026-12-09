@@ -204,6 +204,13 @@ for t in 'You push nothing for review findings' 'never set `flow/review` to `suc
   'starts a fixer'; do
   ref verify-agent.md "$t"
 done
+# #95: the router, README and pickup agree with the brief; the review/fix loop is bounded
+grep -qF 'push CI fixes' "$skills/flow/SKILL.md" && ! grep -qF 'let it push its fixes' "$skills/flow/SKILL.md" || { echo "FAIL: SKILL.md's authorization still lets the verify agent push review fixes"; fail=1; }
+! grep -qF 'verify agent still fixes the findings' "$skills/flow/README.md" || { echo "FAIL: README says the verify agent fixes findings"; fail=1; }
+ref verify-agent.md 'the lines below it are what the PR adds'
+! brief verify-agent.md | grep -qF 'is a finding to fix' || { echo "FAIL: verify-agent's scan step still has the reviewer fix"; fail=1; }
+ref verify-agent.md '4 or more'
+grep -qF 'fixer loop' "$skills/pickup/SKILL.md" || { echo "FAIL: pickup doesn't run the fixer loop"; fail=1; }
 ls "$repo"/docs/adr/*-flow-verify-agent-self-healing.md >/dev/null 2>&1 || { echo "FAIL: no ADR amending 0001 for the self-healing review"; fail=1; }
 grep -qF 'amended by' "$repo"/docs/adr/0001-flow-verify-agent.md || { echo "FAIL: ADR 0001 doesn't point to its amendment"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"

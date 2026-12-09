@@ -103,7 +103,7 @@ To have another model or agent do the independent review, put a line like this i
 flow review command: claude -p --model opus --tools ""
 ```
 
-Any CLI that reads a prompt on stdin and prints findings on stdout works. It replaces the built-in review (for Go, that includes go-review's mutation probe); the verify agent still fixes the findings and runs the CI loop. It counts only once on the PR's base branch, has 10 minutes, and a failure sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to that line like a change to a script. See [ADR 0003](../../../../docs/adr/0003-flow-external-review-command.md).
+Any CLI that reads a prompt on stdin and prints findings on stdout works. It replaces the built-in review (for Go, that includes go-review's mutation probe); the verify agent still records the findings and runs the CI loop. It counts only once on the PR's base branch, has 10 minutes, and a failure sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to that line like a change to a script. See [ADR 0003](../../../../docs/adr/0003-flow-external-review-command.md).
 
 ## Gates
 
