@@ -79,6 +79,17 @@ out=$("$here/init.sh"); has 'pass review: claude -p --model opus --tools ""'
 setup; echo 'src/, and `flow review command: omp -p`' >AGENTS.md; echo 'flow review command: omp -p' >CLAUDE.md
 out=$("$here/init.sh"); has "pass review: built-in"
 
+# #81: both settings from .flow.yml (CRLF, comments), which wins over the old lines
+setup; printf '# flow\r\nquick_merge: automatic # trusted\r\nreview_command: omp -p\r\n' >.flow.yml
+out=$("$here/init.sh"); has "pass quick merge: automatic"; has "pass review: omp -p"
+setup; printf 'quick_merge: suggest\nreview_command: omp -p\n' >.flow.yml
+printf 'flow quick merge: automatic\nflow review command: claude -p\n' >AGENTS.md
+out=$("$here/init.sh"); has "pass quick merge: suggest"; has "pass review: omp -p"
+setup; echo 'quick_merge: yes' >.flow.yml
+out=$("$here/init.sh"); has "pass quick merge: suggest"; has "pass review: built-in"
+setup; echo 'board: github' >.flow.yml; printf 'flow quick merge: automatic\nflow review command: claude -p\n' >AGENTS.md
+out=$("$here/init.sh"); has "pass quick merge: automatic"; has "pass review: claude -p"
+
 # architecture: ARCHITECTURE.md or docs/architecture*; glossary: GLOSSARY.md
 setup; mkdir docs; echo src >docs/architecture-overview.md; echo src >GLOSSARY.md
 out=$("$here/init.sh"); has "pass architecture: docs/architecture-overview.md"; has "pass glossary: GLOSSARY.md"
