@@ -156,7 +156,8 @@ none "no data or schema migration" 'migrat|(^|/)schema\.[a-z]+$|\.sql$' -i <<<"$
 # ponytail: a base-branch workflow using release tooling counts when a merge can
 # start it: on push, pull_request(_target) or workflow_run. Dispatch- and
 # schedule-only ones don't; a tag-only push one still fails. Misses a release
-# started outside the workflows (a bot)
+# started outside the workflows (a bot). Only the top-level `on:` block is read,
+# so a job's `push: true` input is no trigger
 base=$(jq -r .baseRefName <<<"$pr")
 git fetch -q origin "$base" 2>/dev/null || true
 if ! git rev-parse -q --verify "origin/$base" >/dev/null; then
@@ -165,7 +166,7 @@ else
 release=$(git grep -lE 'gh release|create-release|action-gh-release|goreleaser|semantic-release|release-please|changesets/action|git tag|push.*--tags|npm publish' \
   "origin/$base" -- .github/workflows 2>/dev/null | while IFS= read -r f; do
     grep -qE "^[\"']?on[\"']?:.*(push|pull_request|workflow_run)|^[[:space:]]+(push|pull_request(_target)?|workflow_run):" \
-      <<<"$(git show "$f")" && echo "${f#*:}"; done || true)
+      <<<"$(git show "$f" | awk '/^["'"'"']?on["'"'"']?:/ {t=1; print; next} /^[^[:space:]#]/ {t=0} t')" && echo "${f#*:}"; done || true)
 none "merging triggers no release or tag${release:+ (${release//$'\n'/, })}" . <<<"$release"
 fi
 

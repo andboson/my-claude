@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next step.
 
-This file and the `references/` files it names are the flow's single source of truth, for every repo.
+This file and the `references/` it names are the flow's single source of truth.
 
 ## `/flow #N`
 
@@ -24,13 +24,13 @@ This file and the `references/` files it names are the flow's single source of t
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (a multi-select can't be pre-ticked): "<suggested answer> (Recommended)" first, the alternative second; four questions per call, the rest in a follow-up call. Run their pick ([running a step](#running-a-step)), report what changed, then start again at step 1 with fresh evidence. An answer typed in "Other" is direction: follow it, then route again. Never end a turn with "run /flow #N" or any other line for the human to type when a choice could do it; the only typed lines are skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (multi-select can't pre-tick): "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, then restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type when a choice could do it; typed lines are only skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
 ## `/flow` with no issue
 
-Run `scripts/board.sh` once and report from its lines alone, in board order per group. **Priority is board order**: the order the human drags cards into a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
+Run `scripts/board.sh` once; report from its lines alone, in board order. **Priority is board order**: the order the human drags cards into a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
 1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
@@ -63,7 +63,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
-| `verifying` | Fix the failing exit item (review, CI, PR body; a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
+| `verifying` | Fix the failing exit item (CI, PR body; review findings start a fixer unasked, [verify agent](#verify-agent); a draft the human pulled back: mark it ready once the rest passes) · Re-run review (starts the [verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
 | `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1, where its `new` choices offer [clear session](#clear-session) · Back to `verifying` (mark PR draft) · Stop. Never send the human to `/flow` for a merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
@@ -89,7 +89,7 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 - **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
 - **Blocked**: show the question for the person it waits on, and stop.
 
-One transition per answer. Each run ends by reporting what changed (card, PR, commit).
+One transition per answer; report what changed (card, PR, commit).
 
 ## Output
 
@@ -100,9 +100,11 @@ Silent decisions: none
 Next: add the AC to PR #37's body
 ```
 
-Then the question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
+The question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
-Keep that shape; detail only failed checks. Outside a confirmed run, change nothing but card positions.
+Keep that shape; detail failed checks only. Outside a confirmed run, change only card positions.
+
+A run leaving a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <why>`.
 
 # The flow
 
