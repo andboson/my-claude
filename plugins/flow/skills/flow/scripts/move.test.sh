@@ -14,8 +14,10 @@ case "\$1 \$2" in
   "repo view") echo o/r ;;
   "api repos/o/r/issues/"*) n=\${2##*/}; [[ \$n != 500 ]] || { echo "gh: Server Error (HTTP 502)" >&2; exit 1; }
     f="$tmp/issues/\$n.json"; [[ -f \$f ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; jq -r "\${@: -1}" "\$f" ;;
-  "api graphql") { echo -n "add "; tr '\n' ' ' <<<"\$*"; echo; } >>"$tmp/log"; echo NEWITEM ;;
-  "project item-edit") echo "edit \$*" >>"$tmp/log" ;;
+  "api graphql") { echo -n "add "; tr '\n' ' ' <<<"\$*"; echo; } >>"$tmp/log"
+    [[ "\$*" != *unarchiveProjectV2Item* ]] || exit 0
+    printf 'NEWITEM\t%s\n' "\$(cat "$tmp/archived" 2>/dev/null || echo false)" ;;
+  "project item-edit") [[ ! -f "$tmp/editfail" ]] || { echo "gh: boom" >&2; exit 1; }; echo "edit \$*" >>"$tmp/log" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
@@ -46,6 +48,28 @@ run 7 "To Refine"
 { [[ $rc == 0 && $out == $'#7 added to the board\n#7 → To Refine' ]]; } || bad "add output"
 { grep -q '^add .*addProjectV2ItemById' "$tmp/log" && grep -q 'PROJ' "$tmp/log" && grep -q 'NODE' "$tmp/log"; } || bad "add call"
 { grep -q 'edit .*--id NEWITEM .*OPT1' "$tmp/log"; } || bad "edit uses the returned item id"
+
+# archived card: the add returns it archived; it is unarchived before the move
+echo true >"$tmp/archived"
+run 7 "To Refine"
+{ [[ $rc == 0 ]] && grep -q 'item=NEWITEM.*unarchiveProjectV2Item' "$tmp/log" && grep -q 'edit .*--id NEWITEM' "$tmp/log"; } || bad "archived card unarchived"
+rm "$tmp/archived"
+run 7 "To Refine"; { ! grep -q unarchive "$tmp/log"; } || bad "unarchived a live card"
+
+# move fails after an add: says so and exits non-zero; a failed move on the board stays quiet
+touch "$tmp/editfail"
+run 7 "To Refine"
+{ [[ $rc != 0 && $out == *"added to the board without a column"* && $out == *"move.sh 7"* ]]; } || bad "failed move after add"
+run 5 "In Progress"
+{ [[ $rc != 0 && $out != *"without a column"* ]]; } || bad "failed move on board"
+rm "$tmp/editfail"
+
+# several projects: board.sh's message comes through, exit code kept
+mv "$tmp/scripts/board.sh" "$tmp/board.ok"
+printf '#!/usr/bin/env bash\necho "Expected one project, found: two"; exit 2\n' >"$tmp/scripts/board.sh"; chmod +x "$tmp/scripts/board.sh"
+rm "$cache/status"; run 7 "To Refine"
+{ [[ $rc == 2 && $out == *"Expected one project"* ]]; } || bad "several projects"
+mv "$tmp/board.ok" "$tmp/scripts/board.sh"; cp "$tmp/status" "$cache/status"
 
 # closed issue, PR, unknown number: non-zero, nothing added or moved
 for n in 8 9 404; do
