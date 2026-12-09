@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(dirname "$0")
 . "$here/lib.sh"
 # board.sh with its stdout shown when it fails (exit 2 names the project ids to choose from)
-board() { local out rc=0; out=$("$here/board.sh") || rc=$?; [[ $rc == 0 ]] || { echo "$out"; exit "$rc"; }; }
+board() { local out rc=0; out=$("$here/board.sh") || rc=$?; [[ $rc == 0 ]] || { [[ -z $out ]] || echo "$out"; exit "$rc"; }; }
 n=${1:?usage: move.sh N COLUMN}; col=${2:?usage: move.sh N COLUMN}
 read -r field opt < <(awk -F'\t' -v c="$col" '$3 == c { print $1, $2 }' "$dir/status" 2>/dev/null) || true
 if [[ -z ${opt:-} ]]; then rm -f "$dir/status"; board
@@ -39,11 +39,11 @@ if [[ -z $it ]]; then
   if [[ $archived == true ]]; then
     gh api graphql -f project="$(<"$dir/project")" -f item="$it" -f query='
       mutation($project: ID!, $item: ID!) {
-        unarchiveProjectV2Item(input: {projectId: $project, itemId: $item}) { item { id } } }' >/dev/null
-  fi
-  new=1
+        unarchiveProjectV2Item(input: {projectId: $project, itemId: $item}) { item { id } } }' >/dev/null ||
+      { echo "#$n is on the board but archived, and unarchiving it failed. Run move.sh $n \"$col\" again."; exit 1; }
+  else new=1; fi
   echo "#$n added to the board"
 fi
-gh project item-edit --project-id "$(<"$dir/project")" --id "$it" --field-id "$field" --single-select-option-id "$opt" >/dev/null ||
-  { [[ -z ${new:-} ]] || echo "#$n was added to the board without a column. Run move.sh $n \"$col\" again to fix it."; exit 1; }
+gh project item-edit --project-id "$(<"$dir/project")" --id "$it" --field-id "$field" --single-select-option-id "$opt" >/dev/null || {
+  rc=$?; [[ -z ${new:-} ]] || echo "#$n was added to the board without a column. Run move.sh $n \"$col\" again to fix it."; exit "$rc"; }
 echo "#$n → $col"

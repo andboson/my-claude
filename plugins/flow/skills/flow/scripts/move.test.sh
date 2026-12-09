@@ -15,7 +15,7 @@ case "\$1 \$2" in
   "api repos/o/r/issues/"*) n=\${2##*/}; [[ \$n != 500 ]] || { echo "gh: Server Error (HTTP 502)" >&2; exit 1; }
     f="$tmp/issues/\$n.json"; [[ -f \$f ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; jq -r "\${@: -1}" "\$f" ;;
   "api graphql") { echo -n "add "; tr '\n' ' ' <<<"\$*"; echo; } >>"$tmp/log"
-    [[ "\$*" != *unarchiveProjectV2Item* ]] || exit 0
+    [[ "\$*" != *unarchiveProjectV2Item* ]] || { [[ ! -f "$tmp/unarchfail" ]] || exit 1; exit 0; }
     printf 'NEWITEM\t%s\n' "\$(cat "$tmp/archived" 2>/dev/null || echo false)" ;;
   "project item-edit") [[ ! -f "$tmp/editfail" ]] || { echo "gh: boom" >&2; exit 1; }; echo "edit \$*" >>"$tmp/log" ;;
 esac
@@ -53,7 +53,9 @@ run 7 "To Refine"
 echo true >"$tmp/archived"
 run 7 "To Refine"
 { [[ $rc == 0 ]] && grep -q 'item=NEWITEM.*unarchiveProjectV2Item' "$tmp/log" && grep -q 'edit .*--id NEWITEM' "$tmp/log"; } || bad "archived card unarchived"
-rm "$tmp/archived"
+touch "$tmp/unarchfail"; run 7 "To Refine"
+{ [[ $rc != 0 && $out == *"unarchiving it failed"* ]]; } || bad "unarchive failure"
+rm "$tmp/unarchfail" "$tmp/archived"
 run 7 "To Refine"; { ! grep -q unarchive "$tmp/log"; } || bad "unarchived a live card"
 
 # move fails after an add: says so and exits non-zero; a failed move on the board stays quiet
