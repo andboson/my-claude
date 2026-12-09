@@ -14,6 +14,7 @@ done
 # #32: as the flow's subagent, implement leaves review to the verify agent; standalone it still reviews
 impl() { grep -m1 "^[0-9]\. \*\*$1\.\*\*" "$skills/implement/SKILL.md"; }
 need() { grep -qF -- "$2" <<<"$(impl "$1")" || { echo "FAIL: implement's $1 step lacks: $2"; fail=1; }; }
+need Start 'started by `/flow` as its subagent, the router already did: skip the move'
 need Review 'Started by `/flow` as its subagent: skip this step'
 need Review '`andboson:go-review`'
 need Review '`code-review`'
