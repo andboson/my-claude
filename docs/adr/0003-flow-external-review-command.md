@@ -20,6 +20,6 @@ The line `flow review command: <command>` in AGENTS.md, on the PR's base branch,
 
 - go-review's mutation probe doesn't run when a command is set. Accepted loss.
 - The line makes the verify agent run a command the repo supplies, with the user's permissions, in a shell. Whoever can merge to the base branch decides what runs on every machine that verifies a PR there.
-- The command runs in the checkout of the PR branch. A reviewer that reads project files or settings reads the PR's version of them, and a command given as a relative path runs the PR's copy. Name a command on `PATH`.
+- The command runs in an empty temporary directory, removed afterwards, so a reviewer that reads project files or settings can't read the PR's version of them. A relative path (`./scripts/review`) isn't found there: `review.sh` fails with a reason (exit 127). Name a command on `PATH`. Only the working directory is isolated: `HOME`, user-level settings and the network are not.
 - The brief and the diff are sent to whatever the command talks to.
 - Quick merge doesn't treat a change to the line as needing review.
