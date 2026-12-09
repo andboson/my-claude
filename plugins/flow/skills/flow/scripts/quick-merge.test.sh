@@ -284,6 +284,9 @@ pr 10 src/a.go;                                  expect "quick merge"
 printf '"on":\n    push:\n      branches: [main]\njobs:\n  r:\n    steps:\n      - run: goreleaser release\n' >.github/workflows/manual.yml
 git add . && git commit -qm quoted && git update-ref refs/remotes/origin/main HEAD
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (.github/workflows/manual.yml)"
+printf 'on:\n  release:\n    types: [released]\njobs:\n  r:\n    steps:\n      - run: goreleaser release\n      - uses: docker/build-push-action@v6\n        with:\n          push: true\n' >.github/workflows/manual.yml
+git add . && git commit -qm jobinput && git update-ref refs/remotes/origin/main HEAD
+pr 10 src/a.go;                                  expect "quick merge"
 git update-ref -d refs/remotes/origin/main
 pr 10 src/a.go;                                  expect "needs review" "merging triggers no release or tag (origin/main not found)"
 

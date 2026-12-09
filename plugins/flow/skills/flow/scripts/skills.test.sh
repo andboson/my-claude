@@ -199,7 +199,7 @@ grep -qF 'Then build as in [build](../flow/references/build.md)' "$skills/pickup
 # #95: self-healing review: the approver is never the author, the record comes before the gate, denials are reported
 for t in 'You push nothing for review findings' 'never set `flow/review` to `success` on a head you pushed' \
   'each in its own call, before the status call' "the denial's text verbatim" 'never rephrase, split or retry' \
-  'nits you leave unfixed, with their reason recorded, never block' '`ci ·` bullets' '3 or more' 'needs a fresh review' \
+  'nits included, is fixable' '`ci ·` bullets' '3 or more' 'needs a fresh review' \
   'starts a fixer'; do
   ref verify-agent.md "$t"
 done
