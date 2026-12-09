@@ -111,7 +111,7 @@ while IFS= read -r src; do
     fi
   done < <(grep -oE '\]\([^)[:space:]]+\)' "$src" | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^[a-z]+:')
 done < <(find "$repo/plugins" "$repo/docs" -name '*.md' -not -path '*/node_modules/*'; ls "$repo"/{ARCHITECTURE,GLOSSARY,AGENTS}.md)
-for t in '"What should init set up?"' '"Everything (Recommended)"' '"Reviewer and merge"' '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
+for t in 'Never commit or push on the default branch' 'through `andboson:pr`' '"What should init set up?"' '"Everything (Recommended)"' '"Reviewer and merge"' '"When a PR passes quick merge, should flow merge it?"' '`pass quick merge: suggest`' 'flow quick merge: automatic'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
 # #38: harnesses without `plugin:skill` names (OMP) reach one fallback rule, briefs included
