@@ -17,21 +17,34 @@ One flat `key: value` file at the repo root, read from the PR's base branch (the
 ```yaml
 board: github            # or: local
 project: 4               # github only; replaces the per-clone "which project?" cache
+prs: github              # or: local; only with board: local (default: local)
 quick_merge: automatic   # default: suggest
 review_command: claude -p --model sonnet
 ```
 
 Base branch only, as before: a PR can't change the command that reviews it. Init writes the file through a PR and moves any old AGENTS.md or CLAUDE.md lines into it. For one release the scripts read `.flow.yml` first, then the old lines.
 
-### Local board: a total replacement
+### Local board
 
-`board: local` means no GitHub at all. The local board holds what GitHub held:
+`board: local` moves tickets and the board off GitHub. Where the work is reviewed and merged is a second, independent choice, `prs`, which init asks right after the board question:
+
+| `board` | `prs` | Tickets and board | Review and merge |
+| --- | --- | --- | --- |
+| `github` | `github` | GitHub issues and Project | GitHub PRs and CI (today) |
+| `local` | `github` | local | GitHub PRs and CI: for people who don't want the GitHub board but still want PRs |
+| `local` | `local` | local | local branch and merge: fully offline |
+
+`board: github` with `prs: local` is not offered: a GitHub issue's `Closes #N` only works from a GitHub PR.
+
+With `prs: github` a local ticket links its PR by URL and flow reads CI and review from that PR; merging is the human's, on GitHub, as today. The PR body carries `Refs L-12`, never `Closes`: see ticket ids below.
+
+With `prs: local` (offline, no GitHub at all) the local board holds what GitHub held:
 
 - **Tickets**: body, comments (so the agent brief), labels and status, one file per ticket.
 - **Transitions**: an append-only log, one timestamped line per status change. `stats.sh` and `retro` read history, not just the current column.
-- **PRs and CI**: a ticket's work is a local branch. Verify records its review and test result on the ticket. Merge is a local `--no-ff` merge of that branch, never a commit on the default branch. The human still decides.
+- **PRs and CI** (only `prs: local`): a ticket's work is a local branch. Verify records its review and test result on the ticket. Merge is a local `--no-ff` merge of that branch, never a commit on the default branch. The human still decides.
 
-Tickets are numbered `L-12`, never `#12`. A `Closes #12` in a commit or PR body would resolve against a real GitHub issue; flow closes the local ticket itself on merge.
+Tickets are numbered `L-12`, never `#12`. A `Closes #12` in a commit or PR body would resolve against a real GitHub issue; flow closes the local ticket itself on merge, seen locally or as a merged PR.
 
 ### Where the state lives
 
@@ -47,6 +60,6 @@ The plugin ships one HTML template. A script renders a copy with the data inline
 
 - State is per clone. A second clone, or a cloud pickup run, sees an empty board. `board.sh` says "board: local, no state in this clone" instead of printing nothing. `ponytail:` upgrade path: keep the same files on an orphan branch (`flow/board`), which worktrees already share and a push shares with other machines.
 - `.flow.yml` can be guarded with CODEOWNERS, which AGENTS.md can't be without guarding unrelated prose.
-- Local mode drops `gh` as a dependency and the GitHub Project's Workflows steps; init skips them.
+- `board: local` skips the GitHub Project's Workflows steps in init; with `prs: local` it also drops `gh` as a dependency.
 - Partly replaces ADR 0002 and ADR 0003 on where the settings live. Their rules (second yes before automatic merge; base branch only; no fallback review) stay.
 - No code lands with this ADR. Split by script: settings reader, local store, `board.sh` and `move.sh` backends, init's board question, the page.
