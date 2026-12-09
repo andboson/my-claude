@@ -196,6 +196,7 @@ grep -qF 'trivy not installed' "$repo"/docs/adr/*-flow-security-scan.md || { ech
 grep -qF '| `security-scan.sh M` |' "$skills/flow/README.md" || { echo "FAIL: flow's README scripts table lacks security-scan.sh"; fail=1; }
 # #92: the router moves the card to the building column before it starts the build agent (pickup builds via build.md)
 ref build.md '`scripts/move.sh N "In Progress"`'
+b=$(<"$skills/flow/references/build.md"); m=${b%%move.sh N \"In Progress\"*}; a=${b%%call the Agent tool*}; (( ${#m} < ${#a} )) || { echo "FAIL: build.md doesn't move the card before the Agent call"; fail=1; }
 grep -qF 'Then build as in [build](../flow/references/build.md)' "$skills/pickup/SKILL.md" && [[ -f $skills/flow/references/build.md ]] || { echo "FAIL: pickup doesn't build through build.md"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
