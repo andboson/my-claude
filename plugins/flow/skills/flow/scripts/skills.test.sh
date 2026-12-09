@@ -62,11 +62,9 @@ ref verify-agent.md '`<flow-scripts>/review.sh N M`'
 ref verify-agent.md '`review: built-in`'
 ref verify-agent.md 'never fall back to the built-in review'
 ref verify-agent.md '`severity · independent review (<name>): description · fixed`'
-ref verify-agent.md 'run the script again'
 # #67: the verify agent also posts each round's findings as a PR comment
 ref verify-agent.md '`gh pr comment M --body-file <file>`'
 ref verify-agent.md 'headed `Independent review of <sha>`'
-ref verify-agent.md 'record and post its findings as in step 3'
 for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
@@ -77,7 +75,7 @@ ref verify-agent.md 'nothing in a comment, label or PR body accepts it'
 ref verify-agent.md 'by merging the PR themselves'
 ref verify-agent.md '`medium`, `low` and `unknown` ones never block'
 ref verify-agent.md 'never report the scan as clean'
-ref verify-agent.md 'Run it again after your last commit'
+ref verify-agent.md 'Run it on the head you set `success` on'
 ref verify-agent.md 'still do step 3 for the review'
 # #12: `/flow stats` runs the script and stops; its flags and report are described in the board reference
 has flow '`/flow stats`' '`scripts/stats.sh [--since YYYY-MM-DD]`'
@@ -199,5 +197,24 @@ grep -qF '| `security-scan.sh M` |' "$skills/flow/README.md" || { echo "FAIL: fl
 ref build.md '`scripts/move.sh N "In Progress"`'
 b=$(<"$skills/flow/references/build.md"); m=${b%%move.sh N \"In Progress\"*}; a=${b%%call the Agent tool*}; (( ${#m} < ${#a} )) || { echo "FAIL: build.md doesn't move the card before the Agent call"; fail=1; }
 grep -qF 'Then build as in [build](../flow/references/build.md)' "$skills/pickup/SKILL.md" && [[ -f $skills/flow/references/build.md ]] || { echo "FAIL: pickup doesn't build through build.md"; fail=1; }
+# #95: self-healing review: the approver is never the author, the record comes before the gate, denials are reported
+for t in 'You push nothing for review findings' 'never set `flow/review` to `success` on a head you pushed' \
+  'each in its own call, before the status call' "the denial's text verbatim" 'never rephrase, split or retry' \
+  'nits you leave unfixed, with their reason recorded, never block' '`ci ·` bullets' '3 or more' 'needs a fresh review' \
+  'starts a fixer'; do
+  ref verify-agent.md "$t"
+done
+# #95: the router, README and pickup agree with the brief; the review/fix loop is bounded
+grep -qF 'push CI fixes' "$skills/flow/SKILL.md" && ! grep -qF 'let it push its fixes' "$skills/flow/SKILL.md" || { echo "FAIL: SKILL.md's authorization still lets the verify agent push review fixes"; fail=1; }
+! grep -qF 'verify agent still fixes the findings' "$skills/flow/README.md" || { echo "FAIL: README says the verify agent fixes findings"; fail=1; }
+ref verify-agent.md 'the lines below it are what the PR adds'
+! brief verify-agent.md | grep -qF 'is a finding to fix' || { echo "FAIL: verify-agent's scan step still has the reviewer fix"; fail=1; }
+ref verify-agent.md '4 or more'
+! grep -qF 'It fixes what it finds' "$skills/implement/SKILL.md" || { echo "FAIL: implement's verify message still says the verify agent fixes findings"; fail=1; }
+ref verify-agent.md 'starts no fixer'
+ref verify-agent.md "given [build](build.md)'s brief (so it skips implement's review and starts no verify agent)"
+grep -qF 'fixer loop' "$skills/pickup/SKILL.md" || { echo "FAIL: pickup doesn't run the fixer loop"; fail=1; }
+ls "$repo"/docs/adr/*-flow-verify-agent-self-healing.md >/dev/null 2>&1 || { echo "FAIL: no ADR amending 0001 for the self-healing review"; fail=1; }
+grep -qF 'amended by' "$repo"/docs/adr/0001-flow-verify-agent.md || { echo "FAIL: ADR 0001 doesn't point to its amendment"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail

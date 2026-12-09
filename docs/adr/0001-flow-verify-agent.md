@@ -1,6 +1,6 @@
 # 0001. Flow PRs get an independent verify agent, gated by a `flow/review` commit status
 
-Status: accepted (issue #28)
+Status: accepted (issue #28); amended by [0011](0011-flow-verify-agent-self-healing.md): the reviewer no longer fixes its own findings
 
 ## Context
 
