@@ -1,6 +1,6 @@
 # Skill names
 
-Flow names skills `plugin:skill`, as Claude Code does: load them by that name. This applies only when the harness doesn't find a name (OMP):
+Flow names skills `plugin:skill`, as Claude Code does: load them by that name. This applies only when the harness can't call skills by name (OMP has no such tool: it loads a skill with `read skill://<skill>`, where `<skill>` is the bare name, so check a bare name's source as below):
 
 - `flow:<skill>`: read `../../<skill>/SKILL.md`, relative to this file, and follow it. Never load the bare name: other plugins have their own `triage` and `implement`.
 - Another plugin's `<plugin>:<skill>`: try the bare `<skill>`, and check by its path or source that it comes from `<plugin>` before following it. If it doesn't, or you can't tell, the skill is unavailable.
