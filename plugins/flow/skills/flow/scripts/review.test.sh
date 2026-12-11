@@ -102,6 +102,11 @@ repo "$on"
 bad "empty output" '' 0 'review command reviewer printed nothing'
 [[ ! -e $(<"$tmp/cwd") ]] || { echo "FAIL cwd kept after a failing run"; fail=1; }
 bad "early kill" 'None.' 137 'review command reviewer failed (exit 137)'
+repo 'src' 'review_command: slowkill\nreview_timeout: 1\n'
+printf '#!/usr/bin/env bash\nsleep 20; exit 137\n' >"$tmp/bin/slowkill"; chmod +x "$tmp/bin/slowkill"
+run; check "kill after 20s of 60" "$rc $out" "1 failure: review command slowkill failed (exit 137)"
+repo "$on"
+bad "too big on stdout" 'Prompt is too long' 1 "review command reviewer: the diff is too big for the model's context"
 bad "unparseable" $'Looks good to me!\n' 0 'review command reviewer printed neither a finding nor None.'
 printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"
 bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
@@ -122,13 +127,20 @@ cp "$tmp/bin/reviewer" "$tmp/bin/omp"; cp "$tmp/bin/reviewer" "$tmp/bin/claude"
 repo 'src' 'review_command: omp --model x/y\n'
 answer 'None.'; run
 check "omp name" "$rc $out" $'0 review: omp\nNone.'
-check "omp flags" "$(<"$tmp/args")" '<--model><x/y><-p><--no-tools><--no-session><--no-skills><--offline>'
+check "omp flags" "$(<"$tmp/args")" '<-p><--no-tools><--no-session><--no-skills><--offline><--model><x/y>'
 repo 'src' 'review_command: claude --model sonnet\n'
 answer 'None.'; run
-check "claude flags" "$(<"$tmp/args")" '<--model><sonnet><-p><--tools><><--strict-mcp-config><--disable-slash-commands><--no-session-persistence>'
-repo 'src' 'review_command: omp --model x | cat\n'
+check "claude flags" "$(<"$tmp/args")" '<-p><--tools><><--strict-mcp-config><--disable-slash-commands><--no-session-persistence><--model><sonnet>'
+# a pipe, redirect, comment or wrapper doesn't cost the flags
+omp_flags='<-p><--no-tools><--no-session><--no-skills><--offline><--model><x>'
+for c in 'omp --model x | cat' 'omp --model x 2>/dev/null' 'MODE=y env timeout 5 omp --model x'; do
+  repo 'src' "review_command: $c\\n"
+  answer 'None.'; run
+  check "flags [$c]" "$rc $out $(<"$tmp/args")" $'0 review: omp\nNone. '"$omp_flags"
+done
+repo 'flow review command: omp --model x # a note'
 answer 'None.'; run
-check "piped omp as written" "$(<"$tmp/args")" '<--model><x>'
+check "flags before a comment" "$(<"$tmp/args")" "$omp_flags"
 
 # a relative path can't be found from the empty directory
 repo 'flow review command: ./scripts/review -p'

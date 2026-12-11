@@ -17,5 +17,5 @@ Status: accepted; amends [0003](0003-flow-external-review-command.md)
 
 - Every round costs two reviews. A repo that finds the second one never adds a real finding drops the setting: external-only findings are tagged `independent review (<name>)`.
 - On a one-model-at-a-time server, a local reviewer swaps the session's model out and back each round.
-- A command with a pipe or other shell operator, and any other CLI, runs as written, tools and all.
+- Any other CLI, and `omp` or `claude` behind a wrapper `review.sh` doesn't know, runs as written, tools and all.
 - A diff too big for the reviewer's context, or an answer in the wrong format, fails the review with nothing for a fixer. Re-run the latter; for the former, merge by hand or change the reviewer.

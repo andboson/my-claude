@@ -4,7 +4,7 @@
 # "flow review command: <command>"; see settings.sh), pipes the
 # agent brief and the diff of the checked-out PR branch to that command, run in
 # an empty temporary directory (so the PR's files can't steer it), under a limit
-# of review_timeout minutes (.flow.yml on the base branch, default 10). A plain
+# of review_timeout minutes (.flow.yml on the base branch, default 10). An
 # omp or claude command also gets the flags that make it answer once from the
 # prompt: no tools, skills or saved session.
 # Prints "review: built-in" when the line is unset; otherwise
@@ -27,17 +27,22 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 # read from the base branch, so a PR can't name the command that reviews it
 cmd=$(base_setting "origin/$base" review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
-# the name goes into the PR body, so skip leading VAR=value words and their values
-name=$(sed -E "s/^([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])*[[:space:]]+)*//" <<<"$cmd")
-name=${name%% *}; name=${name##*/}
-# the diff is untrusted and the review needs no tools, so `review_command: omp --model x` is enough
-# ponytail: omp and claude only, and not past a pipe or list, where the flags would reach the wrong command
-if [[ $cmd != *[\;\&\|\<\>]* ]]; then
-  case $name in
-    omp) cmd+=' -p --no-tools --no-session --no-skills --offline' ;;
-    claude) cmd+=' -p --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence' ;;
-  esac
-fi
+# the program: what follows leading VAR=value words and simple wrappers. Its name
+# goes into the PR body, which keeps those values out of it
+lead='^(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\''])*|env|command|nice|timeout[[:space:]]+[0-9]+[smhd]?)[[:space:]]+)*'
+[[ $cmd =~ $lead ]]
+lead=${BASH_REMATCH[0]} rest=${cmd#"${BASH_REMATCH[0]}"}
+prog=${rest%%[[:space:]\;\&\|\<\>]*}
+name=${prog##*/}
+# the diff is untrusted and the review needs no tools, so `review_command: omp --model x` is enough.
+# The flags go right after the program, so a pipe, redirect or comment can't take them.
+# ponytail: omp and claude only; another wrapper in front of them keeps their tools
+flags=
+case $name in
+  omp) flags=' -p --no-tools --no-session --no-skills --offline' ;;
+  claude) flags=' -p --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence' ;;
+esac
+cmd=$lead$prog$flags${rest#"$prog"}
 # from the base branch too, so a PR can't stretch or cut its own review
 minutes=$(base_setting "origin/$base" review_timeout)
 minutes=${minutes:-10}
@@ -64,11 +69,10 @@ $diff"
 
 # start outside the checkout, so the command doesn't pick up the PR's CLAUDE.md, settings or scripts from its cwd
 work=$(mktemp -d) || die "cannot make a temporary directory"
-trap 'rm -rf "$work"' EXIT
+err=$(mktemp) || die "cannot make a temporary file"
 rc=0 SECONDS=0
-err=$work.err
 trap 'rm -rf "$work" "$err"' EXIT
-# stderr still shows in the caller's log; the copy is only read for the one cause a re-run can't fix
+# stderr still shows in the caller's log; both streams are searched below for the one cause a re-run can't fix
 out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
 cat "$err" >&2
 case $rc in
@@ -76,9 +80,9 @@ case $rc in
   127) die "review command $name not found; it runs outside the repo, name a command on PATH" ;;
   124) die "review command $name timed out after $minutes minutes" ;;
   137) # also an early kill, such as out of memory
-    ((SECONDS < minutes * 15)) || die "review command $name timed out after $minutes minutes"
+    ((SECONDS < minutes * 60)) || die "review command $name timed out after $minutes minutes"
     die "review command $name failed (exit $rc)" ;;
-  *) ! grep -qiE 'context_length_exceeded|context window|prompt is too long' "$err" ||
+  *) ! grep -qiE 'context_length_exceeded|context window|prompt is too long' "$err" - <<<"$out" ||
        die "review command $name: the diff is too big for the model's context"
      die "review command $name failed (exit $rc)" ;;
 esac
