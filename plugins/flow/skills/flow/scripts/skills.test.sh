@@ -60,11 +60,13 @@ grep -qF '/loop 1h /flow:pickup' "$skills/flow/README.md" || { echo "FAIL: flow'
 # #51: an external review command replaces the built-in review, with no fallback, and init offers it
 ref verify-agent.md '`<flow-scripts>/review.sh N M`'
 ref verify-agent.md '`review: built-in`'
-ref verify-agent.md 'never fall back to the built-in review'
+ref verify-agent.md 'a built-in review alone is not what the repo asked for'
+ref verify-agent.md 'It adds to the built-in review'
+ref verify-agent.md 'Not confirmed → dismissed'
 ref verify-agent.md '`severity · independent review (<name>): description · fixed`'
 # #67, #94: the verify agent posts each round as a GitHub review, never a plain comment
 ref verify-agent.md 'headed `Independent review of <sha>`'
-for t in '"Review PRs with an external command?"' '`pass review: built-in`' '`claude -p --model opus --tools ""`' '`command -v`' 'flow review command: <command>' 'only on a second yes'; do
+for t in '"Add an external reviewer to each PR review?"' '`pass review: built-in`' '`claude --model sonnet`' 'command -v' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
 # #14: the verify agent scans dependency and Dockerfile changes

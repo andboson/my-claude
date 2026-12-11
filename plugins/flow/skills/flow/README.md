@@ -81,7 +81,7 @@ The state comes from evidence: the issue, its labels, its PRs, CI and review. Th
 | Triage | `flow:triage` | category, lane, and an agent brief or triage notes |
 | Shape | questions with a suggested answer first, or `grilling` + `domain-modeling` for a real fork | settled decisions, glossary and ADR updates, the brief |
 | Build | `flow:implement`, in a fresh agent so shaping chat stays out | tests for each acceptance criterion, commits, a PR ready for review |
-| Verify | the verify agent: an independent `andboson:go-review`, `code-review` or your [external command](#external-review-command), then the [security scan](#security-scan) and the CI loop | review passed (no `important` finding), `flow/review` success on the head, CI green |
+| Verify | the verify agent: an independent `andboson:go-review` or `code-review`, plus your [external command](#external-review-command) when set, then the [security scan](#security-scan) and the CI loop | review passed (nothing fixable left), `flow/review` success on the head, CI green |
 | Ship | you merge | — |
 | Learn | `/flow:retro [days]`, by hand, weekly | issues proposing a lint rule, test or `CLAUDE.md` line for each finding or blocker that came up twice |
 
@@ -89,7 +89,7 @@ Every PR `flow:implement` opens carries a `Review findings` section: run standal
 
 The **agent brief**, a comment on the issue, is the contract: current and desired behavior, acceptance criteria, out of scope. Each stage reads the previous stage's output from GitHub, never from the chat, so any stage can start in a fresh session.
 
-After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It adds its findings to the PR's `Review findings` section, posts the round as a GitHub review (the verify brief sets out its format), then sets the commit status `flow/review` on the head: `success` when it has no `important` finding (nits left unfixed with a reason don't block), `failure` otherwise. It pushes nothing for review findings, so the agent that approves a head never wrote it: a fixer pushes, then a fresh verify agent reviews. Then it waits for the checks and fixes a failing one (up to 3 CI fixes, counted by `ci ·` bullets in the section); a CI fix needs a fresh review. A denied call is reported with its exact text and your next step, never retried. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md) and [ADR 0011](../../../../docs/adr/0011-flow-verify-agent-self-healing.md).
+After a PR opens, a background **verify agent** reviews it independently: it reads only the agent brief and the diff, never the build's chat. It adds its findings to the PR's `Review findings` section, posts the round as a GitHub review (the verify brief sets out its format), then sets the commit status `flow/review` on the head: `success` when no acceptance criterion is unmet and no fixable finding is left ([ADR 0012](../../../../docs/adr/0012-flow-fixes-every-fixable-finding.md)), `failure` otherwise. It pushes nothing for review findings, so the agent that approves a head never wrote it: a fixer pushes, then a fresh verify agent reviews. Then it waits for the checks and fixes a failing one (up to 3 CI fixes, counted by `ci ·` bullets in the section); a CI fix needs a fresh review. A denied call is reported with its exact text and your next step, never retried. A PR reaches `awaiting-merge` only with `flow/review` success on its current head, so any later unreviewed push sends it back to `verifying`. It never edits `.github/`, weakens tests, force-pushes, turns the PR into a draft or merges. See [ADR 0001](../../../../docs/adr/0001-flow-verify-agent.md) and [ADR 0011](../../../../docs/adr/0011-flow-verify-agent-self-healing.md).
 
 ### Security scan
 
@@ -97,13 +97,16 @@ When a PR changes a dependency manifest, lockfile or Dockerfile, the verify agen
 
 ### External review command
 
-To have another model or agent do the independent review, put a line like this in the repo's AGENTS.md (`/flow:init` offers to):
+To get a second opinion from another model or agent, name it in the repo's `.flow.yml`:
 
-```
-flow review command: claude -p --model opus --tools ""
+```yaml
+review_command: claude --model sonnet   # or: omp --model <provider>/<model>
+review_timeout: 30                      # minutes, default 10
 ```
 
-Any CLI that reads a prompt on stdin and prints findings on stdout works. It replaces the built-in review (for Go, that includes go-review's mutation probe); the verify agent still records the findings and runs the CI loop. It counts only once on the PR's base branch, has 10 minutes, and a failure sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to that line like a change to a script. See [ADR 0003](../../../../docs/adr/0003-flow-external-review-command.md).
+The older line `flow review command: <command>` in AGENTS.md (`/flow:init` writes it) still works. A plain `omp` or `claude` command gets the flags that make it answer once, with no tools, skills or saved session. Any other CLI runs as written and must read a prompt on stdin and print findings on stdout.
+
+It adds to the built-in review, which still runs. The external reviewer sees only the agent brief and the diff, so the verify agent checks each of its findings against the code before it counts, and lists the dismissed ones in its review. Both settings count only once on the PR's base branch, and a command that fails sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to it like a change to a script. See [ADR 0013](../../../../docs/adr/0013-flow-external-review-adds-to-built-in.md).
 
 ## Gates
 

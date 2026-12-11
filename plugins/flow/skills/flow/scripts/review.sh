@@ -3,8 +3,11 @@
 # PR's base branch sets review_command (or, still, AGENTS.md holds the line
 # "flow review command: <command>"; see settings.sh), pipes the
 # agent brief and the diff of the checked-out PR branch to that command, run in
-# an empty temporary directory (so the PR's files can't steer it), under a
-# 10-minute limit. Prints "review: built-in" when the line is unset; otherwise
+# an empty temporary directory (so the PR's files can't steer it), under a limit
+# of review_timeout minutes (.flow.yml on the base branch, default 10). A plain
+# omp or claude command also gets the flags that make it answer once from the
+# prompt: no tools, skills or saved session.
+# Prints "review: built-in" when the line is unset; otherwise
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
@@ -27,6 +30,18 @@ cmd=$(base_setting "origin/$base" review_command)
 # the name goes into the PR body, so skip leading VAR=value words and their values
 name=$(sed -E "s/^([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])*[[:space:]]+)*//" <<<"$cmd")
 name=${name%% *}; name=${name##*/}
+# the diff is untrusted and the review needs no tools, so `review_command: omp --model x` is enough
+# ponytail: omp and claude only, and not past a pipe or list, where the flags would reach the wrong command
+if [[ $cmd != *[\;\&\|\<\>]* ]]; then
+  case $name in
+    omp) cmd+=' -p --no-tools --no-session --no-skills --offline' ;;
+    claude) cmd+=' -p --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence' ;;
+  esac
+fi
+# from the base branch too, so a PR can't stretch or cut its own review
+minutes=$(base_setting "origin/$base" review_timeout)
+minutes=${minutes:-10}
+[[ $minutes =~ ^[1-9][0-9]*$ ]] || die "review_timeout in .flow.yml must be a whole number of minutes, got $minutes"
 
 brief=$(gh issue view "$n" --json comments --jq '[.comments[].body | select(test("(?m)^#+ *Agent Brief"))] | last // ""') ||
   die "cannot read issue #$n"
@@ -51,15 +66,21 @@ $diff"
 work=$(mktemp -d) || die "cannot make a temporary directory"
 trap 'rm -rf "$work"' EXIT
 rc=0 SECONDS=0
-out=$(cd "$work" && timeout -k 10 600 bash -c "$cmd" <<<"$prompt") || rc=$?
+err=$work.err
+trap 'rm -rf "$work" "$err"' EXIT
+# stderr still shows in the caller's log; the copy is only read for the one cause a re-run can't fix
+out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
+cat "$err" >&2
 case $rc in
   0) ;;
   127) die "review command $name not found; it runs outside the repo, name a command on PATH" ;;
-  124) die "review command $name timed out after 10 minutes" ;;
+  124) die "review command $name timed out after $minutes minutes" ;;
   137) # also an early kill, such as out of memory
-    ((SECONDS < 600)) || die "review command $name timed out after 10 minutes"
+    ((SECONDS < minutes * 15)) || die "review command $name timed out after $minutes minutes"
     die "review command $name failed (exit $rc)" ;;
-  *) die "review command $name failed (exit $rc)" ;;
+  *) ! grep -qiE 'context_length_exceeded|context window|prompt is too long' "$err" ||
+       die "review command $name: the diff is too big for the model's context"
+     die "review command $name failed (exit $rc)" ;;
 esac
 out=$(tr -d '\r' <<<"$out")
 [[ $out =~ [^[:space:]] ]] || die "review command $name printed nothing"
