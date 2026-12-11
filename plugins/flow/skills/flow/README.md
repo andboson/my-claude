@@ -106,7 +106,7 @@ review_timeout: 30                      # minutes, default 10
 
 The older line `flow review command: <command>` in AGENTS.md (`/flow:init` writes it) still works. An `omp` or `claude` command gets the flags that make it answer once, with no tools, skills or saved session. Any other CLI runs as written and must read a prompt on stdin and print findings on stdout.
 
-It adds to the built-in review, which still runs. The external reviewer sees only the agent brief and the diff, so the verify agent checks each of its findings against the code before it counts, and lists the dismissed ones in its review. Both settings count only once on the PR's base branch, and a command that fails sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to it like a change to a script. See [ADR 0013](../../../../docs/adr/0013-flow-external-review-adds-to-built-in.md).
+It adds to the built-in review, which still runs. The external reviewer sees only the agent brief and the diff, so the verify agent checks each of its findings against the code before it counts, and lists the dismissed ones in its review. Both settings are read from the branch you run on, and a command that fails sets `flow/review` to `failure`. The verify agent runs it on your machine, in an empty temporary directory, so a relative path like `./scripts/review` fails: name a command on `PATH`. It still runs with your permissions and `HOME`, so treat a change to it like a change to a script. See [ADR 0013](../../../../docs/adr/0013-flow-external-review-adds-to-built-in.md).
 
 ## Gates
 

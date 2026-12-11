@@ -49,12 +49,13 @@ answer() { printf '%s' "$1" >"$tmp/answer"; echo "${2:-0}" >"$tmp/rc"; }
 run() { rc=0; out=$("$here/review.sh" 5 7 2>"$tmp/err") || rc=$?; }
 on='flow review command: reviewer -p --tools ""'
 
-# no line on the base branch: built-in, even when the PR branch adds it
+# a prose mention is no line, but a line the branch adds counts
 repo 'Mentions `flow review command: reviewer` in prose.'
+answer 'None.'; run
+check "prose only" "$rc $out" "0 review: built-in"
 echo "$on" >>AGENTS.md; commit "add the line"
 answer 'None.'; run
-check "unset" "$rc $out" "0 review: built-in"
-[[ ! -e $tmp/runs ]] || { echo "FAIL unset ran the command"; fail=1; }
+check "line added on the branch" "$rc $out" $'0 review: reviewer\nNone.'
 
 # set: one run, quoted arguments intact, prompt holds the brief, the diff and the format
 repo "$on"
@@ -113,11 +114,11 @@ bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
 has "$tmp/limit" ' 600 bash -c reviewer'
 [[ ! -e $(<"$tmp/cwd") ]] || { echo "FAIL cwd kept after a timeout"; fail=1; }
 
-# review_timeout (minutes) comes from the base branch; a PR can't change it
+# review_timeout (minutes) comes from the current branch
 repo "$on" 'review_timeout: 30\n'
 printf 'review_timeout: 1\n' >.flow.yml; commit "edit timeout"
-bad "long timeout" 'None.' 0 'review command reviewer timed out after 30 minutes'
-has "$tmp/limit" ' 1800 bash -c reviewer'
+bad "long timeout" 'None.' 0 'review command reviewer timed out after 1 minutes'
+has "$tmp/limit" ' 60 bash -c reviewer'
 repo "$on" 'review_timeout: 10m\n'
 bad "bad timeout" 'None.' 0 'review_timeout in .flow.yml must be a whole number of minutes, got 10m'
 rm "$tmp/bin/timeout"
@@ -168,19 +169,17 @@ repo 'src' '# flow\r\n\r\nboard: github\r\nreview_command: reviewer -p # trailin
 answer 'None.'; run
 check "yml CRLF, comments, duplicate" "$rc $out" $'0 review: reviewer\nNone.'
 check "yml args trimmed" "$(<"$tmp/args")" '<-p>'
-# the PR can't name its own reviewer: .flow.yml only counts on the base branch
+# .flow.yml is read from the current branch, so the PR's own edits count
 repo 'src'
 printf 'review_command: reviewer\n' >.flow.yml; commit "add yml"
 answer 'None.'; run
-check "yml added by the PR" "$rc $out" "0 review: built-in"
-[[ ! -e $tmp/runs ]] || { echo "FAIL a PR's .flow.yml ran the command"; fail=1; }
-# nor change or drop the one the base sets
-repo 'src' 'review_command: reviewer\n'
-printf 'review_command: other\n' >.flow.yml; commit "edit yml"
+check "yml added on the branch" "$rc $out" $'0 review: reviewer\nNone.'
+repo 'src' 'review_command: other\n'
+printf 'review_command: reviewer\n' >.flow.yml; commit "edit yml"
 answer 'None.'; run
-check "yml edited by the PR" "$rc $out" $'0 review: reviewer\nNone.'
+check "yml edited on the branch" "$rc $out" $'0 review: reviewer\nNone.'
 git rm -q .flow.yml; commit "drop yml"; run
-check "yml dropped by the PR" "$rc $out" $'0 review: reviewer\nNone.'
+check "yml dropped on the branch" "$rc $out" "0 review: built-in"
 
 # a single-branch clone has no origin/main yet; AGENTS.md may be a symlink
 repo "$on"
