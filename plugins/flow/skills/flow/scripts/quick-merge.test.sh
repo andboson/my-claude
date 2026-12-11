@@ -49,8 +49,8 @@ pr() { # pr ADDITIONS FILES... (additions only size the PR, which no item judges
   # from $title $prbody $body $changed $draft $review $checks
   jq -n --argjson a "$1" --arg t "${title:-feat(flow): small}" --arg pb "${prbody:-}" --arg b "${body:-}" \
     --argjson c "${changed:-$(($# - 1))}" --argjson d "${draft:-false}" --arg r "${review:-}" \
-    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --argjson cl "${closes:-[]}" --argjson op "${open:-[]}" \
-    '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: "abc123",
+    --argjson k "${checks:-$green}" --argjson n "${ncommits:-1}" --arg h "${headoid:-abc123}" --argjson cl "${closes:-[]}" --argjson op "${open:-[]}" \
+    '{additions: $a, deletions: 0, title: $t, body: $pb, baseRefName: "main", headRefOid: $h,
       isDraft: $d, reviewDecision: $r, statusCheckRollup: $k, mergeCommit: {oid: "def456"}, closingIssuesReferences: ($cl | map({number: ., state: (if . as $i | $op | index($i) then "OPEN" else "CLOSED" end), repository: {nameWithOwner: "o/r"}})),
       changedFiles: $c, files: ($ARGS.positional | map({path: .})),
       commits: [range($n) | {messageHeadline: $t, messageBody: $b}]}' --args "${@:2}" >"$tmp/pr.json"
@@ -177,6 +177,15 @@ printf 'quick_merge: suggest\n' >.flow.yml; echo 'flow quick merge: automatic' >
 mode suggest ".flow.yml wins over the old line"
 printf 'board: github\n' >.flow.yml; onbase
 mode automatic "the old line when .flow.yml lacks the key"
+# the setting comes from the PR's head commit, not from the checkout the caller is on
+rm -f .flow.yml AGENTS.md CLAUDE.md; onbase
+git checkout -q -b prhead; printf 'quick_merge: automatic\n' >.flow.yml; git add -A; git commit -qm "pr sets it"
+prhead=$(git rev-parse HEAD); git checkout -q -; rm -f .flow.yml
+pr 10 src/a.go
+mode suggest "checkout without the setting, PR head unknown"
+headoid=$prhead pr 10 src/a.go
+mode automatic "PR head sets it while the checkout does not"
+pr 10 src/a.go
 rm -f .flow.yml AGENTS.md; printf '# Repo\r\n\r\nflow quick merge: automatic\r\n' >CLAUDE.md; onbase  # the state the tests below expect
 
 # --merge --announce merges and comments, only in automatic mode

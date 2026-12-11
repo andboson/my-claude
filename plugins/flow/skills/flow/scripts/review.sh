@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The verify agent's external review of PR M for issue N: when .flow.yml on the
-# PR's base branch sets review_command (or, still, AGENTS.md holds the line
+# PR's branch sets review_command (or, still, AGENTS.md holds the line
 # "flow review command: <command>"; see settings.sh), pipes the
 # agent brief and the diff of the checked-out PR branch to that command, run in
 # an empty temporary directory (so the PR's files can't steer it), under a limit
-# of review_timeout minutes (.flow.yml on the base branch, default 10). An
+# of review_timeout minutes (.flow.yml on the branch, default 10). An
 # omp or claude command also gets the flags that make it answer once from the
 # prompt: no tools, skills or saved session.
 # Prints "review: built-in" when the line is unset; otherwise
@@ -24,7 +24,7 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 # an explicit refspec: a single-branch clone would not update origin/$base
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
-# read from the current branch (HEAD), not the base: see ADR 0013
+# read from the current branch (HEAD), not the base: see ADR 0014
 cmd=$(base_setting HEAD review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
 # the program: what follows leading VAR=value words and simple wrappers. Its name

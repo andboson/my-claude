@@ -3,7 +3,7 @@
 # draft, no changes requested, CI green, flow/review success on the head), a
 # small blast radius and a two-way door. Prints one "pass|fail <item>" line per
 # checklist item, then the head commit checked, the repo's quick-merge mode
-# ("mode: automatic" when .flow.yml at the root of the base branch sets quick_merge: automatic,
+# ("mode: automatic" when .flow.yml at the root of the PR's head commit sets quick_merge: automatic,
 # or, still, AGENTS.md or CLAUDE.md there holds the line "flow quick merge: automatic"; see
 # settings.sh; else "mode: suggest"), and "verdict: quick merge"
 # or "verdict: needs review". Exits 0 either way.
@@ -171,6 +171,10 @@ none "merging triggers no release or tag${release:+ (${release//$'\n'/, })}" . <
 fi
 
 echo "head: $(jq -r .headRefOid <<<"$pr")"
-# the setting is read from the current branch (HEAD)
-if [[ $(base_setting HEAD quick_merge) == automatic ]]; then echo "mode: automatic"; else echo "mode: suggest"; fi
+# the setting is read from the PR's head commit, so the checkout the caller happens
+# to be on doesn't decide it (see ADR 0014); HEAD when that commit can't be fetched
+ref=$(jq -r .headRefOid <<<"$pr")
+git cat-file -e "$ref^{commit}" 2>/dev/null || git fetch -q origin "pull/$m/head" 2>/dev/null || true
+git cat-file -e "$ref^{commit}" 2>/dev/null || ref=HEAD
+if [[ $(base_setting "$ref" quick_merge) == automatic ]]; then echo "mode: automatic"; else echo "mode: suggest"; fi
 echo "verdict: $verdict"

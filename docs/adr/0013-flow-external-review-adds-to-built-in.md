@@ -11,7 +11,7 @@ Status: accepted; amends [0003](0003-flow-external-review-command.md)
 - **Adds, not replaces.** The built-in review always runs. The command is a second opinion.
 - **Its findings are claims.** The verify agent checks each against the checkout. Confirmed ones follow the usual gate ([0012](0012-flow-fixes-every-fixable-finding.md)). Dismissed ones are listed with a reason in the posted review, and don't fail it or start a fixer.
 - **Flags come from `review.sh`.** A plain `omp` or `claude` command gets no tools, skills or saved session, so a repo names only the CLI and the model.
-- The rest of 0003 holds: base branch only, an empty directory, and a failed command fails the review.
+- The rest of 0003 holds: base branch only, an empty directory, and a failed command fails the review. (Superseded in part by [0014](0014-flow-settings-read-from-current-branch.md).)
 
 ## Consequences
 

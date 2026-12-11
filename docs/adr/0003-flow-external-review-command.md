@@ -8,7 +8,7 @@ The [verify agent](../../plugins/flow/skills/flow/references/verify-agent.md) re
 
 ## Decision
 
-The line `flow review command: <command>` in AGENTS.md, on the PR's base branch, replaces the built-in review in every harness. `review.sh` pipes the agent brief and the PR diff to the command, which prints `severity · description` lines or `None.`. The verify agent still fixes the findings, sets `flow/review` and runs the CI loop.
+The line `flow review command: <command>` in AGENTS.md, on the PR's base branch, replaces the built-in review in every harness. `review.sh` pipes the agent brief and the PR diff to the command, which prints `severity · description` lines or `None.`. The verify agent still fixes the findings, sets `flow/review` and runs the CI loop. (Superseded in part by [0014](0014-flow-settings-read-from-current-branch.md): settings now come from the current branch.)
 
 - **Replaces, not adds.** Two reviews cost twice, and the weak one is what the repo is opting out of.
 - **Review only.** The command gets a prompt and returns text, so any CLI works: `claude -p`, `codex exec`, `omp -p`.
