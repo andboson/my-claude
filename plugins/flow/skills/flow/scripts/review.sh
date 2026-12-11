@@ -3,8 +3,11 @@
 # PR's base branch sets review_command (or, still, AGENTS.md holds the line
 # "flow review command: <command>"; see settings.sh), pipes the
 # agent brief and the diff of the checked-out PR branch to that command, run in
-# an empty temporary directory (so the PR's files can't steer it), under a
-# 10-minute limit. Prints "review: built-in" when the line is unset; otherwise
+# an empty temporary directory (so the PR's files can't steer it), under a limit
+# of review_timeout minutes (.flow.yml on the base branch, default 10). An
+# omp or claude command also gets the flags that make it answer once from the
+# prompt: no tools, skills or saved session.
+# Prints "review: built-in" when the line is unset; otherwise
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
@@ -24,9 +27,26 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 # read from the base branch, so a PR can't name the command that reviews it
 cmd=$(base_setting "origin/$base" review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
-# the name goes into the PR body, so skip leading VAR=value words and their values
-name=$(sed -E "s/^([A-Za-z_][A-Za-z0-9_]*=(\"[^\"]*\"|'[^']*'|[^[:space:]\"'])*[[:space:]]+)*//" <<<"$cmd")
-name=${name%% *}; name=${name##*/}
+# the program: what follows leading VAR=value words and simple wrappers. Its name
+# goes into the PR body, which keeps those values out of it
+lead='^(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\''])*|env|command|nice|timeout[[:space:]]+[0-9]+[smhd]?)[[:space:]]+)*'
+[[ $cmd =~ $lead ]]
+lead=${BASH_REMATCH[0]} rest=${cmd#"${BASH_REMATCH[0]}"}
+prog=${rest%%[[:space:]\;\&\|\<\>]*}
+name=${prog##*/}
+# the diff is untrusted and the review needs no tools, so `review_command: omp --model x` is enough.
+# The flags go right after the program, so a pipe, redirect or comment can't take them.
+# ponytail: omp and claude only; another wrapper in front of them keeps their tools
+flags=
+case $name in
+  omp) flags=' -p --no-tools --no-session --no-skills --offline' ;;
+  claude) flags=' -p --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence' ;;
+esac
+cmd=$lead$prog$flags${rest#"$prog"}
+# from the base branch too, so a PR can't stretch or cut its own review
+minutes=$(base_setting "origin/$base" review_timeout)
+minutes=${minutes:-10}
+[[ $minutes =~ ^[1-9][0-9]*$ ]] || die "review_timeout in .flow.yml must be a whole number of minutes, got $minutes"
 
 brief=$(gh issue view "$n" --json comments --jq '[.comments[].body | select(test("(?m)^#+ *Agent Brief"))] | last // ""') ||
   die "cannot read issue #$n"
@@ -49,17 +69,22 @@ $diff"
 
 # start outside the checkout, so the command doesn't pick up the PR's CLAUDE.md, settings or scripts from its cwd
 work=$(mktemp -d) || die "cannot make a temporary directory"
-trap 'rm -rf "$work"' EXIT
+err=$(mktemp) || die "cannot make a temporary file"
 rc=0 SECONDS=0
-out=$(cd "$work" && timeout -k 10 600 bash -c "$cmd" <<<"$prompt") || rc=$?
+trap 'rm -rf "$work" "$err"' EXIT
+# stderr still shows in the caller's log; both streams are searched below for the one cause a re-run can't fix
+out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
+cat "$err" >&2
 case $rc in
   0) ;;
   127) die "review command $name not found; it runs outside the repo, name a command on PATH" ;;
-  124) die "review command $name timed out after 10 minutes" ;;
+  124) die "review command $name timed out after $minutes minutes" ;;
   137) # also an early kill, such as out of memory
-    ((SECONDS < 600)) || die "review command $name timed out after 10 minutes"
+    ((SECONDS < minutes * 60)) || die "review command $name timed out after $minutes minutes"
     die "review command $name failed (exit $rc)" ;;
-  *) die "review command $name failed (exit $rc)" ;;
+  *) ! grep -qiE 'context_length_exceeded|context window|prompt is too long' "$err" - <<<"$out" ||
+       die "review command $name: the diff is too big for the model's context"
+     die "review command $name failed (exit $rc)" ;;
 esac
 out=$(tr -d '\r' <<<"$out")
 [[ $out =~ [^[:space:]] ]] || die "review command $name printed nothing"

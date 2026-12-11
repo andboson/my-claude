@@ -5,7 +5,7 @@
 # Not in lib.sh: that one calls gh and makes the cache dir when sourced.
 #   base_setting REF KEY    the setting as committed at git REF (the PR's base branch)
 #   tree_setting ROOT KEY   the setting as in the files under ROOT
-# KEY is quick_merge or review_command; prints the value, or nothing when unset.
+# KEY is quick_merge, review_command or review_timeout; prints the value, or nothing when unset.
 # .flow.yml is flat `key: value`: `#` comments, CRLF and blank lines are fine, the
 # first occurrence of a key wins, and the file wins over an old line.
 # ponytail: values are plain scalars, so no quote handling, and ` #` always starts a

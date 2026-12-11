@@ -1,6 +1,6 @@
 # 0003. A repo can name an external command for the independent review
 
-Status: accepted (issue #51)
+Status: accepted (issue #51); amended by [0013](0013-flow-external-review-adds-to-built-in.md)
 
 ## Context
 
@@ -12,7 +12,7 @@ The line `flow review command: <command>` in AGENTS.md, on the PR's base branch,
 
 - **Replaces, not adds.** Two reviews cost twice, and the weak one is what the repo is opting out of.
 - **Review only.** The command gets a prompt and returns text, so any CLI works: `claude -p`, `codex exec`, `omp -p`.
-- **No fallback.** A command that fails, runs past 10 minutes, or prints neither a finding nor `None.` sets `flow/review` to `failure`. A silent fallback would pass off the weak review as the strong one.
+- **No fallback.** A command that fails, runs past its time limit (10 minutes, or `review_timeout` in `.flow.yml`), or prints neither a finding nor `None.` sets `flow/review` to `failure`. A silent fallback would pass off the weak review as the strong one.
 - **Base branch only.** A PR can't name the command that reviews it.
 - **Diff of the checked-out head,** not `gh pr diff`: GitHub's PR head can lag a fresh push, and `success` would land on a diff the command never saw.
 
