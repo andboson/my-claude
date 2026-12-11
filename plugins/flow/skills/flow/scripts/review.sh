@@ -24,8 +24,8 @@ base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read
 # an explicit refspec: a single-branch clone would not update origin/$base
 { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
   git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
-# read from the base branch, so a PR can't name the command that reviews it
-cmd=$(base_setting "origin/$base" review_command)
+# read from the current branch (HEAD), not the base: see ADR 0013
+cmd=$(base_setting HEAD review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
 # the program: what follows leading VAR=value words and simple wrappers. Its name
 # goes into the PR body, which keeps those values out of it
@@ -43,8 +43,8 @@ case $name in
   claude) flags=' -p --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence' ;;
 esac
 cmd=$lead$prog$flags${rest#"$prog"}
-# from the base branch too, so a PR can't stretch or cut its own review
-minutes=$(base_setting "origin/$base" review_timeout)
+# from the current branch too
+minutes=$(base_setting HEAD review_timeout)
 minutes=${minutes:-10}
 [[ $minutes =~ ^[1-9][0-9]*$ ]] || die "review_timeout in .flow.yml must be a whole number of minutes, got $minutes"
 

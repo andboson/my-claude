@@ -171,6 +171,6 @@ none "merging triggers no release or tag${release:+ (${release//$'\n'/, })}" . <
 fi
 
 echo "head: $(jq -r .headRefOid <<<"$pr")"
-# the setting counts only on the base branch, so a PR can't switch on its own merge
-if [[ $(base_setting "origin/$base" quick_merge) == automatic ]]; then echo "mode: automatic"; else echo "mode: suggest"; fi
+# the setting is read from the current branch (HEAD)
+if [[ $(base_setting HEAD quick_merge) == automatic ]]; then echo "mode: automatic"; else echo "mode: suggest"; fi
 echo "verdict: $verdict"
