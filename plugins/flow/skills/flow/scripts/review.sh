@@ -114,6 +114,10 @@ if [[ -z $findings ]]; then
   if ! grep -qiE '^[[:space:]]*[*_]*none\.?[*_]*[[:space:]]*$' <<<"$out"; then
     printf '%s\n' "$out" >"$gd/review-$m.out"
     tail -n 20 <<<"$out" | sed 's/^/review output: /' >&2
+    # an agentic model (seen with spash/qwen4-35b-ora) writes tool calls as text even with no tools
+    if grep -qE '<tool_call>|<function=|<invoke ' <<<"$out"; then
+      die "review command $name answered with tool calls, not a review; use a model that answers in text (its answer: $gd/review-$m.out)"
+    fi
     die "review command $name printed neither a finding nor None. (its answer: $gd/review-$m.out)"
   fi
   findings=None.

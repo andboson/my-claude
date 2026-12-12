@@ -109,6 +109,8 @@ run; check "kill after 20s of 60" "$rc $out" "1 failure: review command slowkill
 repo "$on"
 bad "too big on stdout" 'Prompt is too long' 1 "review command reviewer: the diff is too big for the model's context"
 bad "unparseable" $'Looks good to me!\n' 0 "review command reviewer printed neither a finding nor None. (its answer: $tmp/repo/.git/andboson-flow/review-7.out)"
+bad "tool calls" $'<tool_call>\n<function=Bash>\n<parameter=command>\nls\n</parameter>\n</function>\n</tool_call>\n' 0 "review command reviewer answered with tool calls, not a review; use a model that answers in text (its answer: $tmp/repo/.git/andboson-flow/review-7.out)"
+bad "unparseable" $'Looks good to me!\n' 0 "review command reviewer printed neither a finding nor None. (its answer: $tmp/repo/.git/andboson-flow/review-7.out)"
 check "answer kept" "$(<"$tmp/repo/.git/andboson-flow/review-7.out")" 'Looks good to me!'
 has "$tmp/err" 'review output: Looks good to me!'
 # one review per PR: a live lock refuses, a dead one is taken over, and the lock goes afterwards
