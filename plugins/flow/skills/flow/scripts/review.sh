@@ -11,7 +11,7 @@
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
 # One review of a PR runs at a time (a lock in the git dir); an answer it can't parse
-# is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
+# (or any failed run's output) is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
 # the branch's settings (ADR 0015).
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
 # Usage: review.sh N M | review.sh setting <AGENTS.md
@@ -95,6 +95,12 @@ trap 'rm -rf "$work" "$err"; rm -f "$lock"' EXIT
 # stderr still shows in the caller's log; both streams are searched below for the one cause a re-run can't fix
 out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
 cat "$err" >&2
+# keep the raw answer, even from a timeout or a failed run, so a bad review can be diagnosed
+ans=$gd/review-$m.out; rm -f "$ans"
+if [[ $out =~ [^[:space:]] ]]; then
+  printf '%s\n' "$out" >"$ans"
+  ((rc == 0)) || echo "review output kept: $ans" >&2
+fi
 case $rc in
   0) ;;
   127) die "review command $name not found; it runs outside the repo, name a command on PATH" ;;
@@ -108,18 +114,20 @@ case $rc in
 esac
 out=$(tr -d '\r' <<<"$out")
 [[ $out =~ [^[:space:]] ]] || die "review command $name printed nothing"
+# an agentic model (seen with spash/qwen4-35b-ora) writes tool calls as text even with no tools; any of
+# them means it didn't finish a review, so a finding line beside them can't be trusted
+if grep -qE '<tool_call>|<function=|<invoke |<tool_use>|\[TOOL_CALLS\]' <<<"$out"; then
+  tail -n 20 <<<"$out" | sed 's/^/review output: /' >&2
+  die "review command $name answered with tool calls, not a review; use a model that answers in text (its answer: $ans)"
+fi
 # a list marker, bold or a colon for the dot must not silently drop a finding
 findings=$(sed -nE 's/^[[:space:]]*([-*+][[:space:]]+|[0-9]+[.)][[:space:]]+)?\**(blocker|major|minor|nit)\**[[:space:]]*(·|:(\*\*)?)[[:space:]]*(.*[^[:space:]]).*$/\L\2\E · \5/Ip' <<<"$out")
 if [[ -z $findings ]]; then
   if ! grep -qiE '^[[:space:]]*[*_]*none\.?[*_]*[[:space:]]*$' <<<"$out"; then
-    printf '%s\n' "$out" >"$gd/review-$m.out"
     tail -n 20 <<<"$out" | sed 's/^/review output: /' >&2
-    # an agentic model (seen with spash/qwen4-35b-ora) writes tool calls as text even with no tools
-    if grep -qE '<tool_call>|<function=|<invoke ' <<<"$out"; then
-      die "review command $name answered with tool calls, not a review; use a model that answers in text (its answer: $gd/review-$m.out)"
-    fi
-    die "review command $name printed neither a finding nor None. (its answer: $gd/review-$m.out)"
+    die "review command $name printed neither a finding nor None. (its answer: $ans)"
   fi
   findings=None.
 fi
+rm -f "$ans"
 printf 'review: %s\n%s\n' "$name" "$findings"
