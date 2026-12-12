@@ -3,11 +3,14 @@
 # Sourced by review.sh, quick-merge.sh and init.sh: reads a flow setting from the
 # repo's .flow.yml, falling back to the old prose lines in AGENTS.md / CLAUDE.md.
 # Not in lib.sh: that one calls gh and makes the cache dir when sourced.
-#   base_setting REF KEY    the setting as committed at git REF (the PR's head, or HEAD)
-#   tree_setting ROOT KEY   the setting as in the files under ROOT
+#   base_setting REF KEY    the setting as committed at git REF (the PR's head, or HEAD), unless
+#                           the local override below sets KEY
+#   tree_setting ROOT KEY   the setting as in the files under ROOT, with the same override
 # KEY is quick_merge, review_command or review_timeout; prints the value, or nothing when unset.
 # .flow.yml is flat `key: value`: `#` comments, CRLF and blank lines are fine, the
 # first occurrence of a key wins, and the file wins over an old line.
+# Local override (ADR 0015): a flat .flow.yml in the clone's git dir, andboson-flow/flow.yml. It is
+# per machine, never in a PR, and a key it sets (even to nothing) wins over the repo's file.
 # ponytail: values are plain scalars, so no quote handling, and ` #` always starts a
 # comment, so a command can't contain it. #88 removes the old-line fallback once
 # init has moved repos to .flow.yml.
@@ -36,10 +39,23 @@ setting_from() {
 # a file at a git ref; --follow-symlinks: AGENTS.md may link to CLAUDE.md; tail drops the
 # "blob" or "missing" header
 git_blob() { git cat-file --batch --follow-symlinks <<<"$1:$2" | tail -n +2; }
+local_flow_yml() {
+  local g; g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  cat "$g/andboson-flow/flow.yml" 2>/dev/null || true
+}
+# the local override's setting for KEY, or fail when it doesn't set KEY (the text goes in a variable, so
+# `grep -q` can't SIGPIPE the pipe under pipefail)
+local_setting() {
+  local l c; l=$(local_flow_yml); c=$(tr -d '\r' <<<"$l" | sed '1s/^\xEF\xBB\xBF//')
+  grep -q "^$1:" <<<"$c" || return 1
+  setting_from "$1" "$l" "" ""
+}
 base_setting() {
+  local_setting "$2" && return
   setting_from "$2" "$(git_blob "$1" .flow.yml)" "$(git_blob "$1" AGENTS.md)" "$(git_blob "$1" CLAUDE.md)"
 }
 tree_setting() {
+  local_setting "$2" && return
   setting_from "$2" "$(cat "$1/.flow.yml" 2>/dev/null || true)" "$(cat "$1/AGENTS.md" 2>/dev/null || true)" \
     "$(cat "$1/CLAUDE.md" 2>/dev/null || true)"
 }
