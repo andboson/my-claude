@@ -108,7 +108,15 @@ printf '#!/usr/bin/env bash\nsleep 20; exit 137\n' >"$tmp/bin/slowkill"; chmod +
 run; check "kill after 20s of 60" "$rc $out" "1 failure: review command slowkill failed (exit 137)"
 repo "$on"
 bad "too big on stdout" 'Prompt is too long' 1 "review command reviewer: the diff is too big for the model's context"
-bad "unparseable" $'Looks good to me!\n' 0 'review command reviewer printed neither a finding nor None.'
+bad "unparseable" $'Looks good to me!\n' 0 "review command reviewer printed neither a finding nor None. (its answer: $tmp/repo/.git/andboson-flow/review-7.out)"
+check "answer kept" "$(<"$tmp/repo/.git/andboson-flow/review-7.out")" 'Looks good to me!'
+has "$tmp/err" 'review output: Looks good to me!'
+# one review per PR: a live lock refuses, a dead one is taken over, and the lock goes afterwards
+mkdir "$tmp/repo/.git/andboson-flow/review-7.lock"; echo $$ >"$tmp/repo/.git/andboson-flow/review-7.lock/pid"
+answer 'None.'; run; check "locked" "$rc $out" "1 failure: another review of PR #7 is already running (pid $$); wait for it"
+echo 999999 >"$tmp/repo/.git/andboson-flow/review-7.lock/pid"; run
+check "stale lock" "$rc $out" $'0 review: reviewer\nNone.'
+[[ ! -e $tmp/repo/.git/andboson-flow/review-7.lock ]] || { echo "FAIL lock kept"; fail=1; }
 printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"
 bad "timeout" 'None.' 0 'review command reviewer timed out after 10 minutes'
 has "$tmp/limit" ' 600 bash -c reviewer'
@@ -196,6 +204,13 @@ git checkout -q feat; echo '{"comments":[]}' >"$tmp/comments.json"; run
 check "no brief" "$rc $out" "1 failure: no agent brief on issue #5"
 git remote set-url origin "$tmp/gone"; run
 check "no base" "$rc $out" "1 failure: cannot fetch the base branch main"
+
+# the local override (ADR 0015) wins over the branch's .flow.yml, so a reviewer fix needs no PR
+jq -n '{comments: [{body: "## Agent Brief\nAC"}]}' >"$tmp/comments.json"
+repo 'src' 'review_command: nosuchreviewer\n'
+mkdir -p "$tmp/repo/.git/andboson-flow"; printf 'review_command: reviewer -x\n' >"$tmp/repo/.git/andboson-flow/flow.yml"
+answer 'None.'; run
+check "override" "$rc $out" $'0 review: reviewer\nNone.'
 
 # setting: the reader of the old line, kept for callers outside this repo (init.sh reads via settings.sh)
 check "setting" "$(printf 'x\r\nflow review command: omp -p\r\n' | "$here/review.sh" setting)" "omp -p"
