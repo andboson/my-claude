@@ -112,9 +112,9 @@ bad "unparseable" $'Looks good to me!\n' 0 "review command reviewer printed neit
 check "answer kept" "$(<"$tmp/repo/.git/andboson-flow/review-7.out")" 'Looks good to me!'
 has "$tmp/err" 'review output: Looks good to me!'
 # one review per PR: a live lock refuses, a dead one is taken over, and the lock goes afterwards
-mkdir "$tmp/repo/.git/andboson-flow/review-7.lock"; echo $$ >"$tmp/repo/.git/andboson-flow/review-7.lock/pid"
+ln -s $$ "$tmp/repo/.git/andboson-flow/review-7.lock"
 answer 'None.'; run; check "locked" "$rc $out" "1 failure: another review of PR #7 is already running (pid $$); wait for it"
-echo 999999 >"$tmp/repo/.git/andboson-flow/review-7.lock/pid"; run
+ln -sfn 999999 "$tmp/repo/.git/andboson-flow/review-7.lock"; run
 check "stale lock" "$rc $out" $'0 review: reviewer\nNone.'
 [[ ! -e $tmp/repo/.git/andboson-flow/review-7.lock ]] || { echo "FAIL lock kept"; fail=1; }
 printf '#!/usr/bin/env bash\necho "$*" >%q\nexit 124\n' "$tmp/limit" >"$tmp/bin/timeout"; chmod +x "$tmp/bin/timeout"

@@ -5,7 +5,7 @@
 # Not in lib.sh: that one calls gh and makes the cache dir when sourced.
 #   base_setting REF KEY    the setting as committed at git REF (the PR's head, or HEAD), unless
 #                           the local override below sets KEY
-#   tree_setting ROOT KEY   the setting as in the files under ROOT
+#   tree_setting ROOT KEY   the setting as in the files under ROOT, with the same override
 # KEY is quick_merge, review_command or review_timeout; prints the value, or nothing when unset.
 # .flow.yml is flat `key: value`: `#` comments, CRLF and blank lines are fine, the
 # first occurrence of a key wins, and the file wins over an old line.
@@ -43,12 +43,19 @@ local_flow_yml() {
   local g; g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
   cat "$g/andboson-flow/flow.yml" 2>/dev/null || true
 }
+# the local override's setting for KEY, or fail when it doesn't set KEY (the text goes in a variable, so
+# `grep -q` can't SIGPIPE the pipe under pipefail)
+local_setting() {
+  local l c; l=$(local_flow_yml); c=$(tr -d '\r' <<<"$l" | sed '1s/^\xEF\xBB\xBF//')
+  grep -q "^$1:" <<<"$c" || return 1
+  setting_from "$1" "$l" "" ""
+}
 base_setting() {
-  local l; l=$(local_flow_yml)
-  if tr -d '\r' <<<"$l" | sed '1s/^\xEF\xBB\xBF//' | grep -q "^$2:"; then setting_from "$2" "$l" "" ""; return; fi
+  local_setting "$2" && return
   setting_from "$2" "$(git_blob "$1" .flow.yml)" "$(git_blob "$1" AGENTS.md)" "$(git_blob "$1" CLAUDE.md)"
 }
 tree_setting() {
+  local_setting "$2" && return
   setting_from "$2" "$(cat "$1/.flow.yml" 2>/dev/null || true)" "$(cat "$1/AGENTS.md" 2>/dev/null || true)" \
     "$(cat "$1/CLAUDE.md" 2>/dev/null || true)"
 }

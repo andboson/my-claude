@@ -36,5 +36,15 @@ check "bom" "$(yml_value k <<<$'\xEF\xBB\xBFk: v')" v
 check "rc empty key switches the old line off" "$(setting_from review_command 'review_command:' 'flow review command: b' '')" ''
 check "qm quoted" "$(setting_from quick_merge 'quick_merge: "automatic"' '' '')" automatic
 
+# the local override (ADR 0015) wins in both readers, a key it lacks falls through, and an empty key counts
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+(cd "$t" && git init -q && printf 'review_command: repo-cmd\nreview_timeout: 5\n' >.flow.yml &&
+  git add . && git -c user.name=t -c user.email=t@t commit -qm c && mkdir .git/andboson-flow &&
+  printf 'review_command: local-cmd\nquick_merge:\n' >.git/andboson-flow/flow.yml)
+check "override tree" "$(cd "$t" && tree_setting "$t" review_command)" local-cmd
+check "override base" "$(cd "$t" && base_setting HEAD review_command)" local-cmd
+check "override falls through" "$(cd "$t" && base_setting HEAD review_timeout)" 5
+check "override empty" "$(cd "$t" && tree_setting "$t" quick_merge)" ''
+
 ((fail)) && exit 1
 echo "all settings tests passed"

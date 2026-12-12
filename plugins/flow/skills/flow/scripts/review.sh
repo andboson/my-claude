@@ -10,6 +10,9 @@
 # Prints "review: built-in" when the line is unset; otherwise
 # "review: <command name>" and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
+# One review of a PR runs at a time (a lock in the git dir); an answer it can't parse
+# is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
+# the branch's settings (ADR 0015).
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
 # Usage: review.sh N M | review.sh setting <AGENTS.md
 set -euo pipefail
@@ -71,20 +74,24 @@ $diff
 
 Respond with text only. Do not emit tool calls, commands, or attempts to inspect files or the repository — the diff above is the complete material for your review."
 
-# one review per PR: two at once starve a local model, and both fail. A lock of a dead run is taken over
+# one review per PR: two at once starve a local model, and both fail. The lock is a symlink whose
+# target is the pid, so taking it and recording the pid are one atomic step.
+# ponytail: a reused pid keeps a dead run's lock, and two runs taking over one dead lock at once can
+# both win; use flock if either bites
 gd=$(git rev-parse --path-format=absolute --git-common-dir)/andboson-flow
 mkdir -p "$gd"; lock=$gd/review-$m.lock
-if ! mkdir "$lock" 2>/dev/null; then
-  if kill -0 "$(cat "$lock/pid" 2>/dev/null)" 2>/dev/null; then die "another review of PR #$m is already running (pid $(<"$lock/pid")); wait for it"; fi
-  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || die "cannot take the review lock $lock"
+if ! ln -s $$ "$lock" 2>/dev/null; then
+  pid=$(readlink "$lock" || true)
+  if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then die "another review of PR #$m is already running (pid $pid); wait for it"; fi
+  rm -f "$lock"; ln -s $$ "$lock" 2>/dev/null || die "cannot take the review lock $lock"
 fi
-echo $$ >"$lock/pid"; trap 'rm -rf "$lock"' EXIT
+trap 'rm -f "$lock"' EXIT
 
 # start outside the checkout, so the command doesn't pick up the PR's CLAUDE.md, settings or scripts from its cwd
 work=$(mktemp -d) || die "cannot make a temporary directory"
 err=$(mktemp) || die "cannot make a temporary file"
 rc=0 SECONDS=0
-trap 'rm -rf "$work" "$err" "$lock"' EXIT
+trap 'rm -rf "$work" "$err"; rm -f "$lock"' EXIT
 # stderr still shows in the caller's log; both streams are searched below for the one cause a re-run can't fix
 out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
 cat "$err" >&2
