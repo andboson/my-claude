@@ -180,18 +180,23 @@ out=$("$here/review.sh" check 2>&1) && rc=0 || rc=$?
 check "check missing command" "$rc $out" "1 failure: review command nosuchreviewer not found; it runs outside the repo, name a command on PATH"
 printf 'review_command: reviewer --model m\n' >.flow.yml; commit yml
 out=$("$here/review.sh" check 2>&1) && rc=0 || rc=$?
-check "check found" "$rc $out" "0 review: reviewer (m)"
+check "check found" "$rc ${out%%$'\n'*}" "0 review: reviewer (m)"
+check "check details" "$(sed 1d <<<"$out")" "  setting: .flow.yml on HEAD
+  program: $tmp/bin/reviewer
+  added flags: none
+  timeout: 10 min"
 check "check runs nothing" "$([[ -e $tmp/runs ]] && echo ran)" ""
 printf 'review_command:\n' >.flow.yml; commit unset
 check "check unset" "$("$here/review.sh" check 2>&1)" "review: built-in"
 # a wrapper's flags are not the program: no PATH lookup for them, the run decides
 printf 'review_command: nice -n 5 reviewer\n' >.flow.yml; commit wrapper
 # (the published name is the wrapper's flag: `lead` skips a bare nice only; not this check's concern)
-check "check wrapper flags" "$("$here/review.sh" check 2>&1)" "review: -n"
+check "check wrapper flags" "$("$here/review.sh" check 2>&1 | head -1)" "review: -n"
 # check BRANCH reads origin/BRANCH, not the checked-out HEAD
 git push -q origin feat 2>/dev/null; printf 'review_command: nosuchreviewer\n' >.flow.yml; commit "local only"
 out=$("$here/review.sh" check feat 2>&1) && rc=0 || rc=$?
-check "check branch ignores local commits" "$rc $out" "0 review: -n"
+check "check branch ignores local commits" "$rc ${out%%$'\n'*}" "0 review: -n"
+check "check branch source" "$(sed -n 2p <<<"$out")" "  setting: .flow.yml on origin/feat"
 out=$("$here/review.sh" check nobranch 2>&1) && rc=0 || rc=$?
 check "check unknown branch" "$rc $out" "1 failure: cannot fetch the branch nobranch"
 # the PATH lookup also stops a normal run before the lock and the review
@@ -207,6 +212,9 @@ repo 'src' 'review_command: reviewer -p --tools ""\n'
 answer 'None.'; run
 check "yml" "$rc $out" $'0 review: reviewer\nNone.'
 check "yml args" "$(<"$tmp/args")" '<-p><--tools><>'
+has "$tmp/err" "review: reviewer is reviewing a"
+has "$tmp/err" "-line diff against origin/main, up to 10 min"
+has "$tmp/err" "review: reviewer finished in 0m0s (exit 0)"
 repo 'flow review command: other -p' 'review_command: reviewer\n'
 answer 'None.'; run
 check "yml wins over the old line" "$rc $out" $'0 review: reviewer\nNone.'

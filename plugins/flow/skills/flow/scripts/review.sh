@@ -14,7 +14,8 @@
 # (or any failed run's output) is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
 # the branch's settings (ADR 0015).
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
-# "check" only reads the settings and looks the command up on PATH: prints the "review:" line, or
+# "check" only reads the settings and looks the command up on PATH: prints the "review:" line and
+# indented detail lines (where the setting came from, the program's path, the added flags, the timeout), or
 # "failure: <reason>" and exits 1, so a missing command shows before an agent is started. With a
 # BRANCH it reads the settings of origin/BRANCH (fetched), as the verify agent will after its pull.
 # Usage: review.sh N M | review.sh check [BRANCH] | review.sh setting <AGENTS.md
@@ -56,8 +57,9 @@ name=${prog##*/}
 # runs in, not here, and anything with shell syntax or a leading "-" (a wrapper's flag, as in
 # `nice -n 5 cmd`) is left to the run itself.
 # ponytail: a plain name or absolute path only; the run's exit 127 still catches the rest
-if [[ $prog =~ ^(/[A-Za-z0-9._/+-]+|[A-Za-z0-9._][A-Za-z0-9._+-]*)$ ]] && ! command -v "$prog" >/dev/null; then
-  die "review command $name not found; it runs outside the repo, name a command on PATH"
+found="not looked up (shell syntax, a relative path or a wrapper flag): the run decides"
+if [[ $prog =~ ^(/[A-Za-z0-9._/+-]+|[A-Za-z0-9._][A-Za-z0-9._+-]*)$ ]]; then
+  found=$(command -v "$prog") || die "review command $name not found; it runs outside the repo, name a command on PATH"
 fi
 # the model, for the PR to show: only the --model value, and only when it is a plain name
 # (no $, quotes or other shell syntax), so nothing else in the command reaches the PR
@@ -79,7 +81,15 @@ cmd=$lead$prog$flags${rest#"$prog"}
 minutes=$(base_setting "$ref" review_timeout)
 minutes=${minutes:-10}
 [[ $minutes =~ ^[1-9][0-9]*$ ]] || die "review_timeout in .flow.yml must be a whole number of minutes, got $minutes"
-if ((check)); then printf 'review: %s%s\n' "$name" "${model:+ ($model)}"; exit 0; fi
+if ((check)); then
+  # the detail lines show what the run will use; the program's path, never the command's env values
+  if local_setting review_command >/dev/null; then src="the local override (andboson-flow/flow.yml)"
+  elif [[ -n $(yml_value review_command <<<"$(git_blob "$ref" .flow.yml)") ]]; then src=".flow.yml on $ref"
+  else src="the old AGENTS.md line"; fi
+  printf 'review: %s%s\n  setting: %s\n  program: %s\n  added flags:%s\n  timeout: %s min\n' \
+    "$name" "${model:+ ($model)}" "$src" "$found" "${flags:- none}" "$minutes"
+  exit 0
+fi
 
 brief=$(gh issue view "$n" --json comments --jq '[.comments[].body | select(test("(?m)^#+ *Agent Brief"))] | last // ""') ||
   die "cannot read issue #$n"
@@ -121,10 +131,13 @@ trap 'rm -f "$lock"' EXIT
 work=$(mktemp -d) || die "cannot make a temporary directory"
 err=$(mktemp) || die "cannot make a temporary file"
 rc=0 SECONDS=0
+# progress goes to stderr: stdout is the answer the verify agent copies
+echo "review: $name${model:+ ($model)} is reviewing a $(wc -l <<<"$diff")-line diff against origin/$base, up to $minutes min" >&2
 trap 'rm -rf "$work" "$err"; rm -f "$lock"' EXIT
 # stderr still shows in the caller's log; both streams are searched below for the one cause a re-run can't fix
 out=$(cd "$work" && timeout -k 10 $((minutes * 60)) bash -c "$cmd" <<<"$prompt" 2>"$err") || rc=$?
 cat "$err" >&2
+echo "review: $name finished in $((SECONDS / 60))m$((SECONDS % 60))s (exit $rc)" >&2
 # keep the raw answer, even from a timeout or a failed run, so a bad review can be diagnosed
 ans=$gd/review-$m.out; rm -f "$ans"
 if [[ $out =~ [^[:space:]] ]]; then
