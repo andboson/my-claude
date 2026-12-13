@@ -8,7 +8,7 @@
 # omp or claude command also gets the flags that make it answer once from the
 # prompt: no tools, skills or saved session.
 # Prints "review: built-in" when the line is unset; otherwise
-# "review: <command name>" and the command's "severity · description" lines, or
+# "review: <command name>" (plus " (<model>)" when the command has --model <model>) and the command's "severity · description" lines, or
 # "None.". Anything else prints "failure: <reason>" and exits 1.
 # One review of a PR runs at a time (a lock in the git dir); an answer it can't parse
 # (or any failed run's output) is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
@@ -37,6 +37,13 @@ lead='^(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\''])*|en
 lead=${BASH_REMATCH[0]} rest=${cmd#"${BASH_REMATCH[0]}"}
 prog=${rest%%[[:space:]\;\&\|\<\>]*}
 name=${prog##*/}
+# the model, for the PR to show: only the --model value, and only when it is a plain name
+# (no $, quotes or other shell syntax), so nothing else in the command reaches the PR
+# ponytail: --model only; a model set by an env var or a wrapper shows none
+model=
+if [[ $rest =~ (^|[[:space:]])--model([[:space:]]+|=)[\"\']?([A-Za-z0-9][A-Za-z0-9._:/@+-]*)[\"\']?([[:space:]\;\&\|\<\>]|$) ]]; then
+  model=${BASH_REMATCH[3]}
+fi
 # the diff is untrusted and the review needs no tools, so `review_command: omp --model x` is enough.
 # The flags go right after the program, so a pipe, redirect or comment can't take them.
 # ponytail: omp and claude only; another wrapper in front of them keeps their tools
@@ -130,4 +137,4 @@ if [[ -z $findings ]]; then
   findings=None.
 fi
 rm -f "$ans"
-printf 'review: %s\n%s\n' "$name" "$findings"
+printf 'review: %s%s\n%s\n' "$name" "${model:+ ($model)}" "$findings"
