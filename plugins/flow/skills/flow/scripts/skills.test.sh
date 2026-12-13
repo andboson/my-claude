@@ -248,7 +248,7 @@ done
 ls "$repo"/docs/adr/*-flow-brief-change-list.md >/dev/null 2>&1 || { echo "FAIL: no ADR for the brief change list"; fail=1; }
 # #112: the verify agent reads its brief from verify-brief.md; the router starts it with a short task and never loads either file
 has flow 'Verify agent' 'without reading `references/verify-brief.md` or `references/verify-agent.md`'
-has flow 'Verify agent' 'Read `<flow>/references/verify-brief.md` to the end (re-read with an offset if your tool truncates it)'
+has flow 'Verify agent' 'Read `<flow>/references/verify-brief.md` to the end before acting'
 has flow 'Verify agent' '`<flow-scripts>` = `<flow>/scripts`'
 has flow 'Verify agent' 'Before starting a fixer and when it reports, read `references/verify-agent.md` (fixer and cap rules)'
 ref verify-brief.md '(^|\n)## Independent review of '

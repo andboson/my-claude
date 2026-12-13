@@ -14,21 +14,35 @@
 # (or any failed run's output) is kept in andboson-flow/review-M.out there. A local andboson-flow/flow.yml overrides
 # the branch's settings (ADR 0015).
 # "setting" prints the command named by the old AGENTS.md line, read from stdin.
-# Usage: review.sh N M | review.sh setting <AGENTS.md
+# "check" only reads the settings and looks the command up on PATH: prints the "review:" line, or
+# "failure: <reason>" and exits 1, so a missing command shows before an agent is started. With a
+# BRANCH it reads the settings of origin/BRANCH (fetched), as the verify agent will after its pull.
+# Usage: review.sh N M | review.sh check [BRANCH] | review.sh setting <AGENTS.md
 set -euo pipefail
 
 . "$(dirname "$0")/settings.sh"
 if [[ ${1:-} == setting ]]; then old_review_command; exit; fi
-(($# == 2)) || { echo "usage: review.sh N M" >&2; exit 2; }
-n=$1 m=$2
+check=0 ref=HEAD
 die() { echo "failure: $*"; exit 1; }
+if [[ ${1:-} == check ]]; then
+  check=1
+  if [[ -n ${2:-} ]]; then
+    git fetch -q origin "+refs/heads/$2:refs/remotes/origin/$2" 2>/dev/null || die "cannot fetch the branch $2"
+    ref=origin/$2
+  fi
+else
+  (($# == 2)) || { echo "usage: review.sh N M | review.sh check [BRANCH]" >&2; exit 2; }
+  n=$1 m=$2
+fi
 
-base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read PR #$m"
-# an explicit refspec: a single-branch clone would not update origin/$base
-{ git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
-  git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
+if ((!check)); then
+  base=$(gh pr view "$m" --json baseRefName --jq .baseRefName) || die "cannot read PR #$m"
+  # an explicit refspec: a single-branch clone would not update origin/$base
+  { git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" &&
+    git rev-parse -q --verify "origin/$base" >/dev/null; } || die "cannot fetch the base branch $base"
+fi
 # read from the current branch (HEAD), not the base: see ADR 0014
-cmd=$(base_setting HEAD review_command)
+cmd=$(base_setting "$ref" review_command)
 [[ -n $cmd ]] || { echo "review: built-in"; exit 0; }
 # the program: what follows leading VAR=value words and simple wrappers. Its name
 # goes into the PR body, which keeps those values out of it
@@ -37,6 +51,14 @@ lead='^(([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]"'\''])*|en
 lead=${BASH_REMATCH[0]} rest=${cmd#"${BASH_REMATCH[0]}"}
 prog=${rest%%[[:space:]\;\&\|\<\>]*}
 name=${prog##*/}
+# fail before the diff and the lock when the command isn't on PATH (an alias or function isn't: the
+# command runs in a non-interactive shell). A relative path is looked up from the empty directory it
+# runs in, not here, and anything with shell syntax or a leading "-" (a wrapper's flag, as in
+# `nice -n 5 cmd`) is left to the run itself.
+# ponytail: a plain name or absolute path only; the run's exit 127 still catches the rest
+if [[ $prog =~ ^(/[A-Za-z0-9._/+-]+|[A-Za-z0-9._][A-Za-z0-9._+-]*)$ ]] && ! command -v "$prog" >/dev/null; then
+  die "review command $name not found; it runs outside the repo, name a command on PATH"
+fi
 # the model, for the PR to show: only the --model value, and only when it is a plain name
 # (no $, quotes or other shell syntax), so nothing else in the command reaches the PR
 # ponytail: --model only; a model set by an env var or a wrapper shows none
@@ -54,9 +76,10 @@ case $name in
 esac
 cmd=$lead$prog$flags${rest#"$prog"}
 # from the current branch too
-minutes=$(base_setting HEAD review_timeout)
+minutes=$(base_setting "$ref" review_timeout)
 minutes=${minutes:-10}
 [[ $minutes =~ ^[1-9][0-9]*$ ]] || die "review_timeout in .flow.yml must be a whole number of minutes, got $minutes"
+if ((check)); then printf 'review: %s%s\n' "$name" "${model:+ ($model)}"; exit 0; fi
 
 brief=$(gh issue view "$n" --json comments --jq '[.comments[].body | select(test("(?m)^#+ *Agent Brief"))] | last // ""') ||
   die "cannot read issue #$n"
