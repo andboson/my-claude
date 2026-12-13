@@ -174,6 +174,20 @@ repo 'flow review command: ./scripts/review -p'
 answer 'None.'; run
 check "relative path" "$rc $out" "1 failure: review command review not found; it runs outside the repo, name a command on PATH"
 
+# review.sh check: the settings and PATH lookup only, before any diff, lock or gh call
+repo 'x' 'review_command: nosuchreviewer --model m\n'
+out=$("$here/review.sh" check 2>&1) && rc=0 || rc=$?
+check "check missing command" "$rc $out" "1 failure: review command nosuchreviewer not found; it runs outside the repo, name a command on PATH"
+printf 'review_command: reviewer --model m\n' >.flow.yml; commit yml
+out=$("$here/review.sh" check 2>&1) && rc=0 || rc=$?
+check "check found" "$rc $out" "0 review: reviewer (m)"
+check "check runs nothing" "$([[ -e $tmp/runs ]] && echo ran)" ""
+printf 'review_command:\n' >.flow.yml; commit unset
+check "check unset" "$("$here/review.sh" check 2>&1)" "review: built-in"
+# the PATH lookup also stops a normal run before the lock and the review
+printf 'review_command: nosuchreviewer\n' >.flow.yml; commit missing
+run; check "missing command, normal run" "$rc $out" "1 failure: review command nosuchreviewer not found; it runs outside the repo, name a command on PATH"
+
 # env assignments stay out of the published name
 repo 'flow review command: KEY="a b" MODE=x reviewer'
 answer 'None.'; run
