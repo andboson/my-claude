@@ -16,7 +16,7 @@ The build agents of 7 issues whose briefs carried a "Where to start" line, taken
 
 | Build | PR | Reads (count / chars) | Bash calls (count / chars) | Duration |
 |---|---|---|---|---|
-| BuildIssue29 (mock-server, OMP, no hint) | | 26 / 69k | 50 / 82k | 36m50s |
+| BuildIssue29 (mock-server, OMP, no hint) | none (a mock-server session; figures from issue #34) | 26 / 69k | 50 / 82k | 36m50s |
 | #110 | #115 | 4 / 15k | 6 / 18k | 1m58s |
 | #111 | #116 | 4 / 16k | 7 / 20k | 2m05s |
 | #117 | #118 | 7 / 33k | 15 / 42k | 2m39s |
@@ -38,10 +38,10 @@ A closer control is the 4 builds just before the hint existed, in this repo and 
 | #36 | #74 | 6 / 19k | 16 / 27k | 2m25s |
 | Median of the 4 | | 6 / 24k | 11.5 / 29k | 1m53s |
 
- Against them, the hinted builds read and ran a little less (5 reads / 16k, 7 bash calls) and took no less time (2m05s). In 6 of 7 builds the first file reads were on hinted files. #112, the one outlier, had the vaguest hint ("the verify-agent reference and the Verify agent section") and the largest change. No transcript shows a search for a moved symbol, so the "may be stale" fallback was not exercised.
+Against them, the hinted builds ran fewer bash calls (7 against 11.5) and read fewer chars (16k against 24k), with 5 reads against 6. They were slightly slower (2m05s against 1m53s). In 6 of 7 builds the first file reads were on hinted files. #112, the one outlier, had the vaguest hint ("the verify-agent reference and the Verify agent section") and the largest change. No transcript shows a search for a moved symbol, so the "may be stale" fallback was not exercised.
 
 ## Consequences
 
 - A brief can carry paths that go stale. The label and implement's check keep a stale hint from costing more than a search.
-- The hint cost one optional line, and no build was hurt by it. The sample is small and confounded, so the gain is modest at best: slightly fewer reads and bash calls than the pre-hint builds, with no change in duration. A big win would have needed a like-for-like rerun, which is out of scope.
+- The hint cost one optional line, and no build was hurt by it. The hinted builds ran on Sonnet 5.5 and the control builds on Opus 5.5, so the hint effect cannot be told apart from the model effect, and the sample is small. The keep verdict rests on the low cost of the line, not on a measured gain. A like-for-like rerun would be needed to show one, and it is out of scope.
 - Verdict: keep the hints as they are. No rerun is scheduled. Reopen this ADR if a later build or retro shows a hinted brief costing more than the same work without one.
