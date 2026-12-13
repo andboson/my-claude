@@ -18,7 +18,7 @@ Gets the current repo ready for [the flow](../flow/SKILL.md#the-flow). Every wri
    - `status`: its `Status` field holds To Refine, Todo, In Progress, To Review, Done;
    - `labels`: `needs-design`, `needs-info`, `wontfix` exist;
    - `quick merge`: always passes and carries the mode, `pass quick merge: suggest` or `pass quick merge: automatic` ([quick merge](../flow/references/quick-merge.md));
-   - `review`: always passes and carries the independent review's reviewer, `pass review: built-in` or `pass review: <command>` ([verify agent](../flow/references/verify-agent.md));
+   - `review`: always passes and carries the independent review's reviewer, `pass review: built-in` or `pass review: <command>` ([verify agent](../flow/references/verify-brief.md));
    - `manual workflows`: the Project's Workflows settings, always printed, never attempted.
 
    Print the lines as they are. A failing script is a failed init: report its error and stop. No `fail` line → say "All checks pass; nothing to change." and stop, except that "Reviewer and merge" stays on offer: name the current mode and review command in that line and go on to step 2.

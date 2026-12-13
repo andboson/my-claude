@@ -122,7 +122,10 @@ ref verify-brief.md 'the only `code-review` found is a plugin'"'"'s, it is unava
 for f in triage/SKILL.md $(cd "$skills" && grep -rlF --include='*.md' 'Skill tool' . | grep -vE '/(build|verify-agent|verify-brief)\.md$'); do
   grep -qF "$rule)" "$skills/$f" || { echo "FAIL: $f doesn't link $rule"; fail=1; }
 done
-brief() { if [[ $1 == verify-brief.md ]]; then sed "1,/^Read by the verify agent only/d" "$skills/flow/references/$1"; else grep '^> ' "$skills/flow/references/$1"; fi; }
+bmark='^Read by the verify agent only'
+grep -q "$bmark" "$skills/flow/references/verify-brief.md" || { echo "FAIL: verify-brief.md lost its header marker line ($bmark)"; fail=1; }
+# without the marker, brief() keeps the whole file instead of deleting it, so the negative checks never pass vacuously
+brief() { if [[ $1 == verify-brief.md ]] && grep -q "$bmark" "$skills/flow/references/$1"; then sed "1,/$bmark/d" "$skills/flow/references/$1"; elif [[ $1 == verify-brief.md ]]; then cat "$skills/flow/references/$1"; else grep '^> ' "$skills/flow/references/$1"; fi; }
 carries() {  # brief, path as written, the placeholder's directory
   brief "$1" | grep -qF -- "\`$2\`" || { echo "FAIL: $1's brief lacks: $2"; fail=1; }
   [[ -f $3/${2#*>/} ]] || { echo "FAIL: $1's brief names a missing file: $2"; fail=1; }
@@ -247,7 +250,11 @@ ls "$repo"/docs/adr/*-flow-brief-change-list.md >/dev/null 2>&1 || { echo "FAIL:
 has flow 'Verify agent' 'without reading `references/verify-brief.md` or `references/verify-agent.md`'
 has flow 'Verify agent' 'Read `<flow>/references/verify-brief.md` to the end (re-read with an offset if your tool truncates it)'
 has flow 'Verify agent' '`<flow-scripts>` = `<flow>/scripts`'
-has flow 'Verify agent' 'read `references/verify-agent.md` for the fixer and cap rules'
+has flow 'Verify agent' 'Before starting a fixer and when it reports, read `references/verify-agent.md` (fixer and cap rules)'
+ref verify-brief.md '(^|\n)## Independent review of '
+for f in "$skills/init/SKILL.md" "$repo/docs/adr/0003-flow-external-review-command.md"; do
+  ! grep -qF 'verify-agent.md' "$f" || { echo "FAIL: ${f#"$repo"/} links verify-agent.md as where the review runs"; fail=1; }
+done
 ! grep -qF 'first read `references/verify-agent.md`' "$skills/flow/SKILL.md" || { echo "FAIL: the router still reads verify-agent.md to start the verify agent"; fail=1; }
 ! grep -q '^> ' "$skills/flow/references/verify-agent.md" || { echo "FAIL: verify-agent.md still holds the agent's brief"; fail=1; }
 for f in flow/references/build.md implement/SKILL.md; do

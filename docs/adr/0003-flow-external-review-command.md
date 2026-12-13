@@ -4,7 +4,7 @@ Status: accepted (issue #51); amended by [0013](0013-flow-external-review-adds-t
 
 ## Context
 
-The [verify agent](../../plugins/flow/skills/flow/references/verify-agent.md) reviews with `andboson:go-review` or `code-review`, on the session's own model. A session on a small local model reviews with that same model. A stronger outside reviewer would catch more without moving the whole build to it.
+The [verify agent](../../plugins/flow/skills/flow/references/verify-brief.md) reviews with `andboson:go-review` or `code-review`, on the session's own model. A session on a small local model reviews with that same model. A stronger outside reviewer would catch more without moving the whole build to it.
 
 ## Decision
 
