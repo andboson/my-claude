@@ -86,7 +86,7 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 - **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (the brief and its AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
+- **Gate**: the human's act. Before asking, show what to check (the brief, its [change list](references/brief-changes.md) and AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer; report what changed (card, PR, commit).
@@ -137,7 +137,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 ## Lanes
 
 - **Small**: one issue, one PR. The default; promote when the PR passes ~400 changed lines.
-- **Spec**: a feature needing several PRs. The spec is the parent issue; tickets are sub-issues with blocking edges (`/to-spec`, then `/to-tickets`, both user-invoked), each moving through the states on its own. The parent is `done` with its last child.
+- **Spec**: a feature needing several PRs; [how it runs](references/spec-lane.md).
 
 ## Gates
 

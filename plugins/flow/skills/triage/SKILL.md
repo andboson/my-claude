@@ -37,12 +37,12 @@ List untriaged issues (state `new`), then blocked ones with a reply since the la
    - **Reject**: why; `wontfix`, closed as not planned.
 
    When there are silent decisions, ask each as its own single-select question in the same call (not a multi-select: its boxes can't be pre-ticked). Two options: "<suggested answer> (Recommended)" first, with its reason, then the alternative with its trade-off. The tool takes four questions per call, so a fourth decision goes in a follow-up call. Wait for the answers.
-   - Ready picked, and the maintainer takes every suggested answer → write the brief and show it (read [AGENT-BRIEF.md](AGENT-BRIEF.md) first, unless this session already has), with its **Where to start** line filled as that file's exception says, then ask "Post this brief?": Post (Recommended) · Edit it · Stop;
+   - Ready picked, and the maintainer takes every suggested answer → write the brief and show it (read [AGENT-BRIEF.md](AGENT-BRIEF.md) first, unless this session already has), with its **Where to start** line filled as that file's exception says, then show its [change list](../flow/references/brief-changes.md) and ask "Post this brief?": Post (Recommended) · Edit it (revise, then show the change list since the last draft, as the rule says) · Stop;
    - Shape, or an alternative picked → state `shaping`: add the `needs-design` label, then [shape it](../flow/references/shaping.md). Every question you ask there has a suggested answer: the first option, labelled "<answer> (Recommended)", with its reason in the description, so accepting it is one keypress. Never ask a shaping question without one. An alternative they picked is settled; shape what it opens up.
 
-   **One-question path.** Ready is recommended and there are no silent decisions: write the brief and show it first (as the bullet above says), then ask one question, "Post this brief for #N?", in place of "Where should #N go?":
+   **One-question path.** Ready is recommended and there are no silent decisions: write the brief and show it first (as the bullet above says, change list included), then ask one question, "Post this brief for #N?", in place of "Where should #N go?":
    - **Post brief** (Recommended): posts it and moves the card to ready (step 4);
-   - **Edit it**: revise the brief, show it and ask again;
+   - **Edit it**: revise the brief, show it with the change list since the last draft and ask again;
    - **Shape it**: state `shaping`, as above;
    - **Stop**: nothing changes.
 
