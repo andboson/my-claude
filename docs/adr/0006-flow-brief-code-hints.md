@@ -12,12 +12,12 @@ The brief template gets an optional line, `**Where to start (hints, may be stale
 
 ## Measurement (issue #73)
 
-The build agents of 7 issues whose briefs carried a "Where to start" line, taken from their Claude Code session transcripts (Sonnet 5.5, 2026-12-13). Each is the first build agent on the issue, not its fix rounds. These agents made no `Read` tool calls: they read files through Bash, so "reads" counts Bash calls that `cat`, `sed -n`, `head`, `tail` or `grep` files (not `issue.sh`), with the chars of their output. Duration runs from the agent's first to last transcript entry.
+The build agents of 7 issues whose briefs carried a "Where to start" line, taken from their Claude Code session transcripts (Sonnet 5.5, 2026-12-13). Each is the first build agent on the issue, not its fix rounds. These agents read files almost only through Bash. "Reads" counts Bash calls that `cat`, `sed -n`, `head`, `tail` or `grep` files (not `issue.sh`), plus `Read` tool calls, with the chars of their output. Only one `Read` call was made: #110's, of `references/skill-names.md`, which counts as its 4th read (1.6k chars). The pre-hint builds below made none. Duration runs from the agent's first to last transcript entry.
 
 | Build | PR | Reads (count / chars) | Bash calls (count / chars) | Duration |
 |---|---|---|---|---|
 | BuildIssue29 (mock-server, OMP, no hint) | | 26 / 69k | 50 / 82k | 36m50s |
-| #110 | #115 | 3 / 14k | 6 / 18k | 1m58s |
+| #110 | #115 | 4 / 15k | 6 / 18k | 1m58s |
 | #111 | #116 | 4 / 16k | 7 / 20k | 2m05s |
 | #117 | #118 | 7 / 33k | 15 / 42k | 2m39s |
 | #108 | #119 | 5 / 19k | 7 / 23k | 2m01s |
@@ -28,10 +28,20 @@ The build agents of 7 issues whose briefs carried a "Where to start" line, taken
 
 The comparison with BuildIssue29 is not like-for-like: a different repo, harness (OMP against Claude Code), model and task size, and a different meaning of "read". It says only that these builds were far cheaper than that one.
 
-A closer control is the 4 builds just before the hint existed, in this repo and harness: #33 (PR #66), #34 (PR #72), #35 (PR #69) and #36 (PR #74). Their medians are 6 reads / 24k chars, 11.5 bash calls and 1m53s. They ran on Opus 5.5, so the model differs too. Against them the hinted builds read and ran a little less (5 reads / 16k, 7 bash calls) and took no less time (2m05s). In 6 of 7 builds the first file reads were on hinted files. #112, the one outlier, had the vaguest hint ("the verify-agent reference and the Verify agent section") and the largest change. No transcript shows a search for a moved symbol, so the "may be stale" fallback was not exercised.
+A closer control is the 4 builds just before the hint existed, in this repo and harness, measured the same way. They ran on Opus 5.5, so the model differs too.
+
+| Build | PR | Reads (count / chars) | Bash calls (count / chars) | Duration |
+|---|---|---|---|---|
+| #33 | #66 | 8 / 33k | 13 / 36k | 2m07s |
+| #34 | #72 | 6 / 26k | 10 / 31k | 1m36s |
+| #35 | #69 | 3 / 21k | 9 / 25k | 1m38s |
+| #36 | #74 | 6 / 19k | 16 / 27k | 2m25s |
+| Median of the 4 | | 6 / 24k | 11.5 / 29k | 1m53s |
+
+ Against them, the hinted builds read and ran a little less (5 reads / 16k, 7 bash calls) and took no less time (2m05s). In 6 of 7 builds the first file reads were on hinted files. #112, the one outlier, had the vaguest hint ("the verify-agent reference and the Verify agent section") and the largest change. No transcript shows a search for a moved symbol, so the "may be stale" fallback was not exercised.
 
 ## Consequences
 
 - A brief can carry paths that go stale. The label and implement's check keep a stale hint from costing more than a search.
 - The hint cost one optional line, and no build was hurt by it. The sample is small and confounded, so the gain is modest at best: slightly fewer reads and bash calls than the pre-hint builds, with no change in duration. A big win would have needed a like-for-like rerun, which is out of scope.
-- Verdict: keep the hints as they are. Revisit if a like-for-like run shows no gain.
+- Verdict: keep the hints as they are. No rerun is scheduled. Reopen this ADR if a later build or retro shows a hinted brief costing more than the same work without one.
