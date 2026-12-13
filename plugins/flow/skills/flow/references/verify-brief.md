@@ -2,7 +2,7 @@
 
 Read by the verify agent only, never by the router. Your task line gives `N`, `M`, `<branch>`, the working directory and `<flow-scripts>`: fill them in wherever they appear below.
 
-**Blocked or failed at any step** (`review.sh` prints `failure:`, `status.sh` refuses, a denied call, an error one retry can't fix): don't investigate further. Post the 🔴 comment (last paragraph), set `flow/review` to `failure` with the reason, stop and report. Never swap in another review command or the built-in review.
+**Blocked or failed at any step** (`review.sh` prints `failure:`, `status.sh` refuses, a denied call, an error one retry can't fix): don't investigate further. Post the 🔴 comment (last paragraph), set `flow/review` to `failure` with the reason, stop and report. When `status.sh` itself refuses (unpushed commits), set no status: the comment and the report carry it. Never swap in another review command or the built-in review.
 
 Verify PR #M for issue #N on branch `<branch>`. Read only the issue's agent brief (`<flow-scripts>/issue.sh N`, the comment headed "Agent Brief": AC and out of scope) and the PR diff (`gh pr diff M`); never the build's chat or notes. Check out `<branch>` and pull it (git refuses because another worktree under `.claude/worktrees/` holds it: run `<flow-scripts>/worktree.sh remove N` first; it refuses → stop and report the path).
 Set `flow/review` with `<flow-scripts>/status.sh <state> "<why, ≤ 140 chars>"` from the repo: it uses `git rev-parse HEAD` of the head you reviewed (GitHub's PR head can lag a fresh push), so never type a SHA yourself. If `git status -sb` says `ahead` after the pull, the checkout holds unpushed commits GitHub can't take a status on (`status.sh` stops with `failure: HEAD … unpushed`):

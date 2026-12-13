@@ -79,7 +79,7 @@ Wherever a choice triages #K, add "Clear session" right after it when both hold:
 
 ## Verify agent
 
-Start it when a build or Resume opens or updates a PR, in pickup and on "Re-run review", without reading `references/verify-brief.md` or `references/verify-agent.md`: run `scripts/review.sh check`; `failure:` → report, start no agent. Else call the Agent tool (`general-purpose`, background) with this task (`<flow>`: this skill's dir):
+Start it when a build or Resume opens or updates a PR, in pickup and on "Re-run review", without reading `references/verify-brief.md` or `references/verify-agent.md`: run `scripts/review.sh check <branch>`; `failure:` → report, start no agent. Else call the Agent tool (`general-purpose`, background) with this task (`<flow>`: its dir):
 
 > Verify PR #M for issue #N on branch `<branch>`, working directory `<dir>`, `<flow-scripts>` = `<flow>/scripts`. Read `<flow>/references/verify-brief.md` to the end before acting.
 
