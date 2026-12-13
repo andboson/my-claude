@@ -225,5 +225,12 @@ ref verify-agent.md "given [build](build.md)'s brief (so it skips implement's re
 grep -qF 'fixer loop' "$skills/pickup/SKILL.md" || { echo "FAIL: pickup doesn't run the fixer loop"; fail=1; }
 ls "$repo"/docs/adr/*-flow-verify-agent-self-healing.md >/dev/null 2>&1 || { echo "FAIL: no ADR amending 0001 for the self-healing review"; fail=1; }
 grep -qF 'amended by' "$repo"/docs/adr/0001-flow-verify-agent.md || { echo "FAIL: ADR 0001 doesn't point to its amendment"; fail=1; }
+# #117: every brief gate shows the change list from one rule file, before the question, never as a comment
+for t in 'before** every ask to post or approve a brief' 'never posted as a comment' 'issue body and its comments' 'last draft shown' 'Acceptance criteria' 'added, removed or reworded' 'heading and all' 'never replaces it'; do ref brief-changes.md "$t"; done
+grep -qF 'references/brief-changes.md' "$skills/flow/SKILL.md" || { echo "FAIL: the router's gate doesn't link brief-changes.md"; fail=1; }
+ref shaping.md '(brief-changes.md)'
+grep -qF '(../flow/references/brief-changes.md)' "$skills/triage/SKILL.md" || { echo "FAIL: triage doesn't link brief-changes.md"; fail=1; }
+[[ $(grep -cF 'change list' "$skills/triage/SKILL.md") -ge 3 ]] || { echo "FAIL: triage's post asks (Post this brief?, one-question path, Edit it) don't all show the change list"; fail=1; }
+ls "$repo"/docs/adr/*-flow-brief-change-list.md >/dev/null 2>&1 || { echo "FAIL: no ADR for the brief change list"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
