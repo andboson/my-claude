@@ -186,8 +186,7 @@ End the PR body with any PR attribution line the session's instructions require.
 - Find it: `gh pr list --head <branch> --state all --json number,url,body`.
 - Read the current body and the full diff (`git diff origin/<base>...HEAD`) before rewriting.
 - Preserve anything you didn't write: hand-written notes, screenshots, and tracker-integration reference links. Keep them at the same position.
-- Write the body to a temp file, then apply it with `gh pr edit <n> --body-file <file>`.
-- If `gh pr edit` fails (for example with a GraphQL deprecation error), use the REST API instead:
+- Write the body to a temp file made with `mktemp`, then apply it with the REST API:
 
 ```bash
 gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@<file> --jq .html_url
