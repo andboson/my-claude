@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Flow
 
-You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next.
+You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next step.
 
 This file and the `references/` it names are the flow's single source of truth.
 
@@ -16,7 +16,7 @@ This file and the `references/` it names are the flow's single source of truth.
    - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review (no line: read it from the `board.tsv` this run wrote);
    - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read.
 2. **State.** Derive the state from the evidence alone, using the [states table](#states). The card column is a claim to check, not evidence.
-3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report and stop.
+3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
 4. **Exit criterion.** Check the current state's way out, item by item, each with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
    - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup hides a missing `flow/review`), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
@@ -24,7 +24,7 @@ This file and the `references/` it names are the flow's single source of truth.
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (multi-select can't pre-tick): "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line to type when a choice could do it; typed lines are only skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (multi-select can't pre-tick): "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, then restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type when a choice could do it; typed lines are only skills the Skill tool refuses and the `/clear` fallback of [clear session](#clear-session).
 
 Done when the card matches the evidence and the human has either run the next action or chosen to stop.
 
@@ -86,7 +86,7 @@ Start it whenever a PR is opened or updated by a build or Resume, in pickup and 
 - **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check (a brief: its [change list](references/brief-changes.md), AC; a PR: CI, review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
+- **Gate**: the human's act. Before asking, show what to check (the brief, its [change list](references/brief-changes.md) and AC; the PR, its CI and review). Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions where they picked the alternative are rewritten into the brief, and the issue stays in `shaping`.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer; report what changed (card, PR, commit).
@@ -137,7 +137,7 @@ The brief is the contract; the issue body is context. AC cover **this issue only
 ## Lanes
 
 - **Small**: one issue, one PR. The default; promote when the PR passes ~400 changed lines.
-- **Spec**: a feature needing several PRs. The spec is the parent issue; tickets are sub-issues with blocking edges (`/to-spec`, then `/to-tickets`, both user-invoked), each moving through the states on its own. The parent is `done` with its last child.
+- **Spec**: a feature needing several PRs; [how it runs](references/spec-lane.md).
 
 ## Gates
 
