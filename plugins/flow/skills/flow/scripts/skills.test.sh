@@ -122,7 +122,7 @@ ref verify-brief.md 'the only `code-review` found is a plugin'"'"'s, it is unava
 for f in triage/SKILL.md $(cd "$skills" && grep -rlF --include='*.md' 'Skill tool' . | grep -vE '/(build|verify-agent|verify-brief)\.md$'); do
   grep -qF "$rule)" "$skills/$f" || { echo "FAIL: $f doesn't link $rule"; fail=1; }
 done
-brief() { if [[ $1 == verify-brief.md ]]; then cat "$skills/flow/references/$1"; else grep '^> ' "$skills/flow/references/$1"; fi; }
+brief() { if [[ $1 == verify-brief.md ]]; then sed "1,/^Read by the verify agent only/d" "$skills/flow/references/$1"; else grep '^> ' "$skills/flow/references/$1"; fi; }
 carries() {  # brief, path as written, the placeholder's directory
   brief "$1" | grep -qF -- "\`$2\`" || { echo "FAIL: $1's brief lacks: $2"; fail=1; }
   [[ -f $3/${2#*>/} ]] || { echo "FAIL: $1's brief names a missing file: $2"; fail=1; }
@@ -220,6 +220,8 @@ ref verify-brief.md '`gh api -X PATCH "repos/{owner}/{repo}/pulls/M" -F body=@<f
 grep -qF "gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@<file>" "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr doesn't PATCH the PR body"; fail=1; }
 ! grep -qF 'gh pr edit' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr still edits the PR body with gh pr edit"; fail=1; }
 grep -qF 'test -s <file>' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr lost its non-empty-file guard"; fail=1; }
+# #112: the verifying row reaches the fixer and cap rules through the Verify agent section
+grep -F '| `verifying` |' "$skills/flow/SKILL.md" | grep -qF '[verify agent](#verify-agent)' || { echo "FAIL: SKILL.md's verifying row doesn't link the verify agent section"; fail=1; }
 # #95: the router, README and pickup agree with the brief; the review/fix loop is bounded
 grep -qF 'push CI fixes' "$skills/flow/SKILL.md" && ! grep -qF 'let it push its fixes' "$skills/flow/SKILL.md" || { echo "FAIL: SKILL.md's authorization still lets the verify agent push review fixes"; fail=1; }
 ! grep -qF 'verify agent still fixes the findings' "$skills/flow/README.md" || { echo "FAIL: README says the verify agent fixes findings"; fail=1; }

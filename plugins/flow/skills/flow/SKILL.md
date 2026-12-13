@@ -24,7 +24,7 @@ This file and the `references/` it names are the flow's single source of truth.
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from the [choices](#choices) for this state. A [WIP limit](#wip-limits) over its cap wins: the recommendation drains that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call: "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type if a choice could do it; typed lines are only skills the Skill tool refuses and [clear session](#clear-session)'s `/clear`.
+7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call: "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type if a choice could do it; typed lines are only refused skills and [clear session](#clear-session)'s `/clear`.
 
 Done when the card matches the evidence and the human has acted or stopped.
 
@@ -63,7 +63,7 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `blocked` | Answer arrived → `shaping` (swap `needs-info` for `needs-design`) and re-triage · Post a reminder to the person · Stop |
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
-| `verifying` | Fix the failing exit item (CI, PR body; review findings start a fixer unasked; a draft the human pulled back: mark it ready once the rest passes) · Re-run review ([verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
+| `verifying` | Fix the failing exit item (CI, PR body; review findings start a fixer unasked, [verify agent](#verify-agent); a draft the human pulled back: mark it ready once the rest passes) · Re-run review ([verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
 | `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1 · Back to `verifying` (mark PR draft) · Stop. Never send the human to `/flow` for a merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
 | `done`, `rejected` | Reopen → `new` · Stop |
 
@@ -90,7 +90,7 @@ When it reports, read `references/verify-agent.md` for the fixer and cap rules. 
 - **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
-- **Gate**: the human's act. Before asking, show what to check: the brief, its [change list](references/brief-changes.md) and AC; the PR, CI and review. Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Silent decisions they flipped are rewritten into the brief; the issue stays in `shaping`.
+- **Gate**: the human's act. Before asking, show what to check: the brief, its [change list](references/brief-changes.md) and AC; the PR, CI and review. Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Flipped silent decisions are rewritten into the brief; the issue stays in `shaping`.
 - **Blocked**: show the question for the person it waits on, and stop.
 
 One transition per answer; report what changed (card, PR, commit).
@@ -158,7 +158,7 @@ Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awa
 - **Git and PR work goes through `andboson:pr`.** Branch, commit, PR, its body, marking it ready: load it once per agent, at the first such step, and reuse its rules (Skill tool; reload if compacted). Plain `git`/`gh` only if refused, and say so.
 - **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
 - **The stage that finishes moves the card.**
-- **Learn weekly.** `flow:retro` (user-invoked) turns repeated findings and blockers into issues.
+- **Learn weekly.** `flow:retro` (user-invoked) turns repeated findings into issues.
 
 ## Authorization
 
