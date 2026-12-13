@@ -4,6 +4,7 @@ Paths like `scripts/…` are relative to the flow skill directory, one level up 
 
 - **CI and review of a PR**: `board.sh`'s CI rollup folds `flow/review` into CI, so a failed review shows there as red CI and a missing one not at all; read both from `scripts/quick-merge.sh M`'s lines.
 - **`scripts/board.sh` last line** `closed: N older than 7 days` counts the issues closed over 7 days ago with their card in Done and no open PR, which it leaves out; any other old closed issue prints in full. Its `board.tsv` cache keeps every item and its item id.
+- **`scripts/board.sh` brief column** after the PRs: `brief` when an open issue has a comment headed "Agent Brief" among its last 30 (the rule `review.sh` uses), else `-`. It says a brief exists, not that it is approved: that is the card's column and `needs-design`. `board.tsv` carries it as its last column.
 - **`scripts/board.sh` exit 2** means it found several projects: ask the human which, and write its id where the message says.
 - **`scripts/issue.sh N [SINCE]`**: the issue's body and comments. Pass the `updatedAt` you last read as `SINCE` and it prints only "unchanged" when nothing changed.
 - **`scripts/move.sh N "<column>"`**: moves the card. An open issue of the repo with no card is added to the board first, and it says so (an archived card is unarchived); if the move then fails it says the card was added without a column and that running it again fixes it; with several projects it prints `board.sh`'s message; a closed issue, a PR or an unknown number is refused. An unknown column prints the real ones.
