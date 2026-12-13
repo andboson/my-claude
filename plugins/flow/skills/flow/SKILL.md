@@ -32,7 +32,7 @@ Done when the card matches the evidence and the human has either run the next ac
 
 Run `scripts/board.sh` once; report from its lines alone, in board order. **Priority is board order**: the order the human drags cards into a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
-1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval. A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
+1. **Your gates**: PRs in `awaiting-merge` (not a draft, CI green, `flow/review` success on the head, no changes requested; a ready PR whose CI is still running or whose head has no `flow/review` success is `verifying`, not a gate), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval (`shaping` cards whose line says `brief`; no `issue.sh`). A PR whose `flow/review success on head` line fails is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
@@ -166,6 +166,6 @@ Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pick
 
 A GitHub Project (v2) the repo's issues are on, with a single-select `Status` field holding the columns above. Run from the repo, the scripts next to this file read and move it; they need `gh`'s `project` scope.
 
-- **`scripts/board.sh`**: a line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), issue `updatedAt`, card `updatedAt` (if open), title; last line counts clean issues closed 7+ days ago.
+- **`scripts/board.sh`**: a line per issue, in board order (priority): number, state, column, labels, PRs (`#PR:draft|ready|merged|closed:<ci>:<review>`), `brief` if the issue has an agent brief (else `-`), issue `updatedAt`, card `updatedAt` (if open), title; last line counts clean issues closed 7+ days ago.
 
 Other scripts, columns, cache, setup: read `references/board.md` when a script errors, columns differ, or setup or a retro needs it.
