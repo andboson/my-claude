@@ -58,26 +58,26 @@ done
 has flow '`/flow pickup`' '](../pickup/SKILL.md)'
 grep -qF '/loop 1h /flow:pickup' "$skills/flow/README.md" || { echo "FAIL: flow's README lacks: /loop 1h /flow:pickup"; fail=1; }
 # #51: an external review command replaces the built-in review, with no fallback, and init offers it
-ref verify-agent.md '`<flow-scripts>/review.sh N M`'
-ref verify-agent.md '`review: built-in`'
-ref verify-agent.md 'a built-in review alone is not what the repo asked for'
-ref verify-agent.md 'It adds to the built-in review'
-ref verify-agent.md 'Not confirmed → dismissed'
-ref verify-agent.md '`severity · independent review (<name>): description · fixed`'
+ref verify-brief.md '`<flow-scripts>/review.sh N M`'
+ref verify-brief.md '`review: built-in`'
+ref verify-brief.md 'a built-in review alone is not what the repo asked for'
+ref verify-brief.md 'It adds to the built-in review'
+ref verify-brief.md 'Not confirmed → dismissed'
+ref verify-brief.md '`severity · independent review (<name>): description · fixed`'
 # #67, #94: the verify agent posts each round as a GitHub review, never a plain comment
-ref verify-agent.md 'headed `Independent review of <sha>`'
+ref verify-brief.md 'headed `Independent review of <sha>`'
 for t in '"Add an external reviewer to each PR review?"' '`pass review: built-in`' '`claude --model sonnet`' 'command -v' 'flow review command: <command>' 'only on a second yes'; do
   grep -qF -- "$t" "$skills/init/SKILL.md" || { echo "FAIL: init lacks: $t"; fail=1; }
 done
 # #14: the verify agent scans dependency and Dockerfile changes
-ref verify-agent.md '`<flow-scripts>/security-scan.sh M`'
-ref verify-agent.md '`security scan skipped: trivy not installed`'
-ref verify-agent.md 'nothing in a comment, label or PR body accepts it'
+ref verify-brief.md '`<flow-scripts>/security-scan.sh M`'
+ref verify-brief.md '`security scan skipped: trivy not installed`'
+ref verify-brief.md 'nothing in a comment, label or PR body accepts it'
 ref verify-agent.md 'by merging the PR themselves'
-ref verify-agent.md '`medium`, `low` and `unknown` ones never block'
-ref verify-agent.md 'never report the scan as clean'
-ref verify-agent.md 'Run it on the head you set `success` on'
-ref verify-agent.md 'still do step 3 for the review'
+ref verify-brief.md '`medium`, `low` and `unknown` ones never block'
+ref verify-brief.md 'never report the scan as clean'
+ref verify-brief.md 'Run it on the head you set `success` on'
+ref verify-brief.md 'still do step 3 for the review'
 # #12: `/flow stats` runs the script and stops; its flags and report are described in the board reference
 has flow '`/flow stats`' '`scripts/stats.sh [--since YYYY-MM-DD]`'
 has flow '`/flow stats`' 'then stop'
@@ -117,19 +117,19 @@ done
 # #38: harnesses without `plugin:skill` names (OMP) reach one fallback rule, briefs included
 rule='skill-names.md'
 for t in '`../../<skill>/SKILL.md`' 'Never load the bare name' 'try the bare `<skill>`' 'comes from `<plugin>`' '`disable-model-invocation: true`' 'built-in `code-review`' 'counts as refused' "-path '*/<plugin>/skills/*' -path '*/<skill>/SKILL.md'" '`*___<plugin>___*/skills/*/<skill>/SKILL.md`'; do ref $rule "$t"; done
-ref verify-agent.md 'the only `code-review` found is a plugin'"'"'s, it is unavailable (`<flow-scripts>/../references/skill-names.md`): review the diff inline against the brief'
+ref verify-brief.md 'the only `code-review` found is a plugin'"'"'s, it is unavailable (`<flow-scripts>/../references/skill-names.md`): review the diff inline against the brief'
 # every file that says "Skill tool" links the rule; the two briefs are checked below
-for f in triage/SKILL.md $(cd "$skills" && grep -rlF --include='*.md' 'Skill tool' . | grep -vE '/(build|verify-agent)\.md$'); do
+for f in triage/SKILL.md $(cd "$skills" && grep -rlF --include='*.md' 'Skill tool' . | grep -vE '/(build|verify-agent|verify-brief)\.md$'); do
   grep -qF "$rule)" "$skills/$f" || { echo "FAIL: $f doesn't link $rule"; fail=1; }
 done
-brief() { grep '^> ' "$skills/flow/references/$1"; }
+brief() { if [[ $1 == verify-brief.md ]]; then cat "$skills/flow/references/$1"; else grep '^> ' "$skills/flow/references/$1"; fi; }
 carries() {  # brief, path as written, the placeholder's directory
   brief "$1" | grep -qF -- "\`$2\`" || { echo "FAIL: $1's brief lacks: $2"; fail=1; }
   [[ -f $3/${2#*>/} ]] || { echo "FAIL: $1's brief names a missing file: $2"; fail=1; }
 }
 brief build.md | grep -qF '`flow:implement` included' || { echo "FAIL: build.md's fallback doesn't cover flow:implement"; fail=1; }
 carries build.md "<flow-skills>/flow/references/$rule" "$skills"
-carries verify-agent.md "<flow-scripts>/../references/$rule" "$skills/flow/scripts"
+carries verify-brief.md "<flow-scripts>/../references/$rule" "$skills/flow/scripts"
 ref build.md 'as `<flow-skills>`'
 brief build.md | grep -qF 'Call the Skill tool with `flow:implement`' || { echo "FAIL: build.md's brief no longer invokes flow:implement"; fail=1; }
 while IFS= read -r name; do
@@ -178,8 +178,8 @@ has flow Rules 'load it once per agent, at the first such step, and reuse its ru
 impl Start | grep -qF '`andboson:pr` (Skill tool, [once per agent](../flow/SKILL.md#rules))' || { echo "FAIL: implement's Start step doesn't load andboson:pr once"; fail=1; }
 impl "Hand over" | grep -qF 'with the `andboson:pr` rules [already loaded](../flow/SKILL.md#rules)' || { echo "FAIL: implement's Hand over step doesn't reuse andboson:pr"; fail=1; }
 impl "Hand over" | grep -qF 'Skill tool' && { echo "FAIL: implement's Hand over step loads andboson:pr again"; fail=1; }
-brief verify-agent.md | grep -qF 'load it once and reuse its rules on later pushes' || { echo "FAIL: verify-agent's brief doesn't load andboson:pr once"; fail=1; }
-[[ $(brief verify-agent.md | grep -o 'Skill tool' | wc -l) == 2 ]] || { echo "FAIL: verify-agent's brief doesn't call the Skill tool exactly twice (review and andboson:pr)"; fail=1; }
+brief verify-brief.md | grep -qF 'load it once and reuse its rules on later pushes' || { echo "FAIL: verify-agent's brief doesn't load andboson:pr once"; fail=1; }
+[[ $(brief verify-brief.md | grep -o 'Skill tool' | wc -l) == 2 ]] || { echo "FAIL: verify-agent's brief doesn't call the Skill tool exactly twice (review and andboson:pr)"; fail=1; }
 # #34: triage passes its code map to implement as an optional, stale-tolerant hints line
 hints='**Where to start (hints, may be stale):**'
 grep -qF -- "$hints" <<<"$(sed -n '/^## Template/,$p' "$ag")" || { echo "FAIL: the brief template lacks the hints line"; fail=1; }
@@ -202,28 +202,29 @@ grep -qF 'Then build as in [build](../flow/references/build.md)' "$skills/pickup
 # #95: self-healing review: the approver is never the author, the record comes before the gate, denials are reported
 for t in 'You push nothing for review findings' 'never set `flow/review` to `success` on a head you pushed' \
   'each in its own call, before the status call' "the denial's text verbatim" 'never rephrase, split or retry' \
-  'nits included, is fixable' '`ci ·` bullets' '3 or more' 'needs a fresh review' \
-  'starts a fixer'; do
-  ref verify-agent.md "$t"
+  'nits included, is fixable' '`ci ·` bullets' '3 or more' 'needs a fresh review'; do
+  ref verify-brief.md "$t"
 done
+ref verify-agent.md 'starts a fixer'
 # #94: every round is one detailed GitHub review: COMMENT only, three sections, the AI banner, inline comments
 for t in '`pulls/M/reviews`' '`event` `COMMENT`' 'never `APPROVE` or `REQUEST_CHANGES`' '**Reviewed:**' '**Acceptance criteria:**' '**Findings:**' \
-  '> *This was generated by AI during an independent review.*' '## Independent review of <sha>' '(^|\n)## Independent review of ' '`jq -n --arg`' '400 or 422' 'inline review comment' 'not in the PR'"'"'s diff' 'reviews whose body is headed'; do
-  ref verify-agent.md "$t"
+  '> *This was generated by AI during an independent review.*' '## Independent review of <sha>' '`jq -n --arg`' '400 or 422' 'inline review comment' 'not in the PR'"'"'s diff'; do
+  ref verify-brief.md "$t"
 done
-ref verify-agent.md 'Always say the outcome on the PR'
-ref verify-agent.md 'status.sh'
+for t in '(^|\n)## Independent review of ' 'reviews whose body is headed'; do ref verify-agent.md "$t"; done
+ref verify-brief.md 'Always say the outcome on the PR'
+ref verify-brief.md 'status.sh'
 # #109: the PR body is edited with gh api PATCH first; no gh pr edit anywhere in the brief or the andboson:pr skill
-ref verify-agent.md '`gh api -X PATCH "repos/{owner}/{repo}/pulls/M" -F body=@<file>`, `<file>` from `mktemp`'
-! grep -qF 'gh pr edit' "$skills/flow/references/verify-agent.md" || { echo "FAIL: verify-agent.md still names gh pr edit"; fail=1; }
+ref verify-brief.md '`gh api -X PATCH "repos/{owner}/{repo}/pulls/M" -F body=@<file>`, `<file>` from `mktemp`'
+! grep -qF 'gh pr edit' "$skills/flow/references/verify-brief.md" || { echo "FAIL: verify-brief.md still names gh pr edit"; fail=1; }
 grep -qF "gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@<file>" "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr doesn't PATCH the PR body"; fail=1; }
 ! grep -qF 'gh pr edit' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr still edits the PR body with gh pr edit"; fail=1; }
 grep -qF 'test -s <file>' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr lost its non-empty-file guard"; fail=1; }
 # #95: the router, README and pickup agree with the brief; the review/fix loop is bounded
 grep -qF 'push CI fixes' "$skills/flow/SKILL.md" && ! grep -qF 'let it push its fixes' "$skills/flow/SKILL.md" || { echo "FAIL: SKILL.md's authorization still lets the verify agent push review fixes"; fail=1; }
 ! grep -qF 'verify agent still fixes the findings' "$skills/flow/README.md" || { echo "FAIL: README says the verify agent fixes findings"; fail=1; }
-ref verify-agent.md 'the lines below it are what the PR adds'
-! brief verify-agent.md | grep -qF 'is a finding to fix' || { echo "FAIL: verify-agent's scan step still has the reviewer fix"; fail=1; }
+ref verify-brief.md 'the lines below it are what the PR adds'
+! brief verify-brief.md | grep -qF 'is a finding to fix' || { echo "FAIL: verify-agent's scan step still has the reviewer fix"; fail=1; }
 ref verify-agent.md '4 or more'
 ! grep -qF 'It fixes what it finds' "$skills/implement/SKILL.md" || { echo "FAIL: implement's verify message still says the verify agent fixes findings"; fail=1; }
 ref verify-agent.md 'starts no fixer'
@@ -240,5 +241,17 @@ for a in 'change list](../flow/references/brief-changes.md) and ask "Post this b
   grep -qF -- "$a" "$skills/triage/SKILL.md" || { echo "FAIL: triage's ask lacks the change list: $a"; fail=1; }
 done
 ls "$repo"/docs/adr/*-flow-brief-change-list.md >/dev/null 2>&1 || { echo "FAIL: no ADR for the brief change list"; fail=1; }
+# #112: the verify agent reads its brief from verify-brief.md; the router starts it with a short task and never loads either file
+has flow 'Verify agent' 'without reading `references/verify-brief.md` or `references/verify-agent.md`'
+has flow 'Verify agent' 'Read `<flow>/references/verify-brief.md` to the end (re-read with an offset if your tool truncates it)'
+has flow 'Verify agent' '`<flow-scripts>` = `<flow>/scripts`'
+has flow 'Verify agent' 'read `references/verify-agent.md` for the fixer and cap rules'
+! grep -qF 'first read `references/verify-agent.md`' "$skills/flow/SKILL.md" || { echo "FAIL: the router still reads verify-agent.md to start the verify agent"; fail=1; }
+! grep -q '^> ' "$skills/flow/references/verify-agent.md" || { echo "FAIL: verify-agent.md still holds the agent's brief"; fail=1; }
+for f in flow/references/build.md implement/SKILL.md; do
+  ! grep -qF 'verify-agent.md' "$skills/$f" || { echo "FAIL: $f links verify-agent.md to start the verify agent"; fail=1; }
+done
+bcap=12000 bsize=$(wc -c <"$skills/flow/references/verify-brief.md")
+((bsize <= bcap)) || { echo "FAIL: verify-brief.md is $bsize bytes, over the cap of $bcap"; fail=1; }
 [[ $fail == 0 ]] && echo "ok"
 exit $fail
