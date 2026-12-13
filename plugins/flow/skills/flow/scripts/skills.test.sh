@@ -217,7 +217,7 @@ ref verify-agent.md 'status.sh'
 ref verify-agent.md '`gh api -X PATCH "repos/{owner}/{repo}/pulls/M" -F body=@<file>`, `<file>` from `mktemp`'
 ! grep -qF 'gh pr edit' "$skills/flow/references/verify-agent.md" || { echo "FAIL: verify-agent.md still names gh pr edit"; fail=1; }
 grep -qF "gh api -X PATCH 'repos/{owner}/{repo}/pulls/<n>' -F body=@<file>" "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr doesn't PATCH the PR body"; fail=1; }
-! grep -qF 'gh pr edit <n>' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr still edits the PR body with gh pr edit"; fail=1; }
+! grep -qF 'gh pr edit' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr still edits the PR body with gh pr edit"; fail=1; }
 grep -qF 'test -s <file>' "$skills/../../andboson/skills/pr/SKILL.md" || { echo "FAIL: andboson:pr lost its non-empty-file guard"; fail=1; }
 # #95: the router, README and pickup agree with the brief; the review/fix loop is bounded
 grep -qF 'push CI fixes' "$skills/flow/SKILL.md" && ! grep -qF 'let it push its fixes' "$skills/flow/SKILL.md" || { echo "FAIL: SKILL.md's authorization still lets the verify agent push review fixes"; fail=1; }
