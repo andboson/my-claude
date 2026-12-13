@@ -142,17 +142,28 @@ rm "$tmp/bin/timeout"
 cp "$tmp/bin/reviewer" "$tmp/bin/omp"; cp "$tmp/bin/reviewer" "$tmp/bin/claude"
 repo 'src' 'review_command: omp --model x/y\n'
 answer 'None.'; run
-check "omp name" "$rc $out" $'0 review: omp\nNone.'
+check "omp name and model" "$rc $out" $'0 review: omp (x/y)\nNone.'
 check "omp flags" "$(<"$tmp/args")" '<-p><--no-tools><--no-session><--no-skills><--offline><--model><x/y>'
 repo 'src' 'review_command: claude --model sonnet\n'
 answer 'None.'; run
 check "claude flags" "$(<"$tmp/args")" '<-p><--tools><><--strict-mcp-config><--disable-slash-commands><--no-session-persistence><--model><sonnet>'
+# the model is shown only when --model gives a plain name: =, quotes and a following flag work; a variable, no flag or an env var show none
+for c in 'claude --model=sonnet' 'claude --model "sonnet" -x' 'claude --model sonnet; true'; do
+  repo 'src' "review_command: $c\\n"
+  answer 'None.'; run
+  check "model [$c]" "$rc $out" $'0 review: claude (sonnet)\nNone.'
+done
+for c in 'claude --model "$KEY"' 'claude' 'ANTHROPIC_MODEL=sonnet claude' 'claude --model $KEY'; do
+  repo 'src' "review_command: $c\\n"
+  answer 'None.'; run
+  check "no model [$c]" "$rc $out" $'0 review: claude\nNone.'
+done
 # a pipe, redirect, comment or wrapper doesn't cost the flags
 omp_flags='<-p><--no-tools><--no-session><--no-skills><--offline><--model><x>'
 for c in 'omp --model x | cat' 'omp --model x 2>/dev/null' 'MODE=y env timeout 5 omp --model x'; do
   repo 'src' "review_command: $c\\n"
   answer 'None.'; run
-  check "flags [$c]" "$rc $out $(<"$tmp/args")" $'0 review: omp\nNone. '"$omp_flags"
+  check "flags [$c]" "$rc $out $(<"$tmp/args")" $'0 review: omp (x)\nNone. '"$omp_flags"
 done
 repo 'flow review command: omp --model x # a note'
 answer 'None.'; run
