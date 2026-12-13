@@ -116,7 +116,8 @@ for t in 'Never commit or push on the default branch' 'through `andboson:pr`' '"
 done
 # #38: harnesses without `plugin:skill` names (OMP) reach one fallback rule, briefs included
 rule='skill-names.md'
-for t in '`../../<skill>/SKILL.md`' 'Never load the bare name' 'try the bare `<skill>`' 'comes from `<plugin>`' '`disable-model-invocation: true`' 'built-in `code-review`' 'counts as refused'; do ref $rule "$t"; done
+for t in '`../../<skill>/SKILL.md`' 'Never load the bare name' 'try the bare `<skill>`' 'comes from `<plugin>`' '`disable-model-invocation: true`' 'built-in `code-review`' 'counts as refused' "-path '*/<plugin>/skills/*' -path '*/<skill>/SKILL.md'" '`*___<plugin>___*/skills/*/<skill>/SKILL.md`'; do ref $rule "$t"; done
+ref verify-agent.md 'the only `code-review` found is a plugin'"'"'s, it is unavailable (`<flow-scripts>/../references/skill-names.md`): review the diff inline against the brief'
 # every file that says "Skill tool" links the rule; the two briefs are checked below
 for f in triage/SKILL.md $(cd "$skills" && grep -rlF --include='*.md' 'Skill tool' . | grep -vE '/(build|verify-agent)\.md$'); do
   grep -qF "$rule)" "$skills/$f" || { echo "FAIL: $f doesn't link $rule"; fail=1; }
