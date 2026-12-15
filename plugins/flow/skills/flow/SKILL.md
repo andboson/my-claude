@@ -64,8 +64,9 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `ready` | Implement in a fresh agent ([build](#running-a-step)) · Back to `shaping` · Stop |
 | `building` | Resume in a fresh agent ([build](#running-a-step)) · Stop |
 | `verifying` | Fix the failing exit item (CI, PR body; review findings start a fixer unasked, [verify agent](#verify-agent); a draft the human pulled back: mark it ready once the rest passes) · Re-run review ([verify agent](#verify-agent)) · Back to `building` · Stop. While a verify agent runs: say so and end the turn; route again when it reports. Never offers merge. |
-| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (in automatic mode it's already merged by step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1 · Back to `verifying` (mark PR draft) · Stop. Never send the human to `/flow` for a merged issue. Any checklist item fails → no merge choice; the summary names the failing item. |
-| `done`, `rejected` | Reopen → `new` · Stop |
+| `awaiting-merge` | Merge PR #M, only when [quick merge](#quick-merge) passes in `suggest` mode (automatic mode merged it in step 4) · Next issue: the top `ready` card ([build](#running-a-step)) or, queue empty, route the top `new` one from step 1 · Back to `verifying` (mark PR draft) · Stop. Any checklist item fails → no merge choice; the summary names it. |
+| `done` | Next issue · Reopen → `new` · Stop |
+| `rejected` | Reopen → `new` · Stop |
 
 A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A step 3 conflict has one choice besides "Stop": the fix you propose.
 
@@ -108,7 +109,7 @@ The question: `Fix PR body (Recommended)` · `Re-run review` · `Back to buildin
 
 Keep that shape; detail failed checks only. Outside a confirmed run, change only card positions.
 
-A run leaving a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <why>`.
+A run leaving a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <why>`, then the state's choices.
 
 # The flow
 
