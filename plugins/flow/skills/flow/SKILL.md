@@ -8,36 +8,36 @@ disable-model-invocation: true
 
 You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next step.
 
-This file and the `references/` it names are the flow's single source of truth.
+This file and its `references/` are the flow's single source of truth.
 
 ## `/flow #N`
 
 1. **Evidence.** Fetch, then collect by command, not memory:
    - `scripts/board.sh` ([board](#board)): the issue's line gives its state, labels, card column and the PRs that close it, with CI and review (no line: read it from the `board.tsv` this run wrote);
-   - `scripts/issue.sh N`: body and every comment (find the agent brief). On a re-route, pass the `updatedAt` you already read.
+   - `scripts/issue.sh N`: body and every comment (find the agent brief); on a re-route pass the `updatedAt` you read.
 2. **State.** Derive the state from the evidence alone, using the [states table](#states). The card column is a claim to check, not evidence.
-3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report it and stop.
+3. **Drift.** Card column ≠ the state's column → move the card (`scripts/move.sh N "<column>"`), then say from where to where. A closed issue with an open PR, or two open PRs closing it, is a conflict: report, stop.
 4. **Exit criterion.** Check the state's way out, item by item, with its evidence:
    - leaving `shaping`: every [definition of ready](#definition-of-ready) item, pass or fail;
    - leaving `verifying`: CI green, `flow/review` = `success` on the PR's current head, both read from `scripts/quick-merge.sh M`'s lines (`board.sh`'s CI rollup hides a missing `flow/review`), review findings resolved, no changes requested, PR body quotes the AC, PR not a draft;
    - in `awaiting-merge`: run `scripts/quick-merge.sh M` and print each checklist line, pass or fail, and its `mode:` line. `mode: automatic` with `verdict: quick merge`: merge it without asking, as [quick merge](#quick-merge) sets out, report it and route again;
    - other states: the "Leaves via" cell.
-5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, four at most. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
-6. **Next.** Pick the recommended transition from this state's [choices](#choices). A [WIP limit](#wip-limits) over its cap wins: drain that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call (multi-select can't pre-tick): "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end a turn on a line for the human to type if a choice could do it; typed lines are only refused skills and [clear session](#clear-session)'s `/clear`.
+5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, max four. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
+6. **Next.** Pick the recommended transition from this state's [choices](#choices). A [WIP limit](#wip-limits) over cap wins: drain that state first.
+7. **Ask.** Print the [summary](#output), then call the question tool (`AskUserQuestion` in Claude Code, `ask` in OMP) with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call: "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end on a line for the human to type if a choice could do it; typed lines are only refused skills and [clear session](#clear-session)'s `/clear`.
 
-Done when the card matches the evidence and the human has acted or stopped.
+Done when the card matches the evidence and the human acted or stopped.
 
 ## `/flow` with no issue
 
-Run `scripts/board.sh` once; report from its lines alone. **Priority is board order**: the order the human drags cards into a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
+Run `scripts/board.sh` once; report from its lines. **Priority is board order**: how the human ordered cards in a column. "Top", "first" and "next" all mean the first line for that column; never rank by issue number or `updatedAt`.
 
 1. **Your gates**: PRs in `awaiting-merge` ([states](#states)), each marked "quick merge" or "needs review" by `scripts/quick-merge.sh M` (run only for these PRs), and briefs awaiting approval (`shaping` cards whose line says `brief`; no `issue.sh`). A ready PR whose CI is still running, or whose `flow/review success on head` line fails, is `verifying`, not a gate: list it under drift. With `mode: automatic`, a "quick merge" PR is no gate: merge it with `scripts/quick-merge.sh --merge --announce M` and list it under **Merged** with its merge commit.
 2. **WIP**: count per capped state; flag any over.
 3. **Drift**: cards whose column contradicts their issue or PR. Fix them as in step 3.
 4. **Agent queue**: the top three `ready` cards.
 
-End by asking as in step 7: the recommended action first, the next two candidates after it. Priority: drift and WIP over cap, your gates, the queue's top card, then (queue empty) triage of the top `new` card. When that triage is the recommendation and [clear session](#clear-session) applies, "Clear session" takes the second slot and one other candidate follows.
+End with the question tool (step 7), never a bare `Next:` line: the recommended action, then the next two candidates. Priority: drift, WIP over cap, your gates, the queue's top card, the top `shaping` card with no brief (shape it), then triage of the top `new` card (not while `shaping` is full). When that triage is the recommendation and [clear session](#clear-session) applies, "Clear session" takes the second slot and one other candidate follows.
 
 ## `/flow pickup`
 
@@ -68,11 +68,11 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `done` | Next issue · Reopen → `new` · Stop |
 | `rejected` | Reopen → `new` · Stop |
 
-A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A step 3 conflict has one choice besides "Stop": the fix you propose.
+A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A step 3 conflict: one choice besides "Stop", your proposed fix.
 
 ## Clear session
 
-Wherever a choice triages #K, add "Clear session" right after it when both hold: this session already routed, triaged or built an issue other than #K, and nothing it started is still running. Picked → read `references/clear-session.md`.
+Where a choice triages #K, add "Clear session" right after it when both hold: this session already routed, triaged or built an issue other than #K, and nothing it started is still running. Picked → read `references/clear-session.md`.
 
 ## Quick merge
 
@@ -88,7 +88,7 @@ Before starting a fixer and when it reports, read `references/verify-agent.md` (
 
 ## Running a step
 
-- **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When the tool refuses a skill as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
+- **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When a skill is refused as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
 - **Gate**: the human's act. Before asking, show what to check: the brief, its [change list](references/brief-changes.md) and AC; the PR, CI and review. Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Flipped silent decisions are rewritten into the brief; the issue stays in `shaping`.
@@ -107,7 +107,7 @@ Next: add the AC to PR #37's body
 
 The question: `Fix PR body (Recommended)` · `Re-run review` · `Back to building` · `Stop`.
 
-Keep that shape; detail failed checks only. Outside a confirmed run, change only card positions.
+Keep that shape, detail failures only, then call the question tool: never end on `Next:`. Outside a confirmed run, only move cards.
 
 A run leaving a PR ends on `Result: merged <sha>` or `Result: stopped, PR #M open: <why>`, then the state's choices.
 
@@ -150,20 +150,20 @@ Two, both human: **approve the brief** (`shaping → ready`) and **merge** (`awa
 
 ## WIP limits
 
-`awaiting-merge` ≤ 3 (full → no new PRs). `shaping` ≤ 2.
+`awaiting-merge` ≤ 3 (full → no new PRs). `shaping` ≤ 2 (full → no triage).
 
 ## Rules
 
-- **AC are the thread**: triage writes them, build tests them, review checks them, the PR body quotes them.
-- **Done means pushed**: build ends with an open PR, not staged work.
+- **AC are the thread**: triage writes, build tests, review checks, the PR body quotes them.
+- **Done means pushed**: build ends with an open PR.
 - **Git and PR work goes through `andboson:pr`.** Branch, commit, PR, its body, marking it ready: load it once per agent, at the first such step, and reuse its rules (Skill tool; reload if compacted). Plain `git`/`gh` only if refused, and say so.
 - **One PR per issue, based on the default branch.** Stack only on a real dependency, say so in the PR body, retarget before the base merges.
 - **The stage that finishes moves the card.**
-- **Learn weekly.** `flow:retro` (user-invoked) turns repeated review findings and blockers into issues proposing lint rules, tests or CLAUDE.md lines.
+- **Learn weekly.** `flow:retro` (user-invoked) turns repeated review findings and blockers into issues.
 
 ## Authorization
 
-Installing the plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); post pickup's draft brief with `needs-design`; open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it set the `flow/review` status and push CI fixes; push a fixer's fixes; mark a draft PR ready once the `verifying` exit passes.
+The plugin authorizes the flow's routine steps; run them without asking: move cards; push the issue's feature branch; mark an issue blocked (a `Blocked:` comment and `needs-info`); post pickup's draft brief with `needs-design`; open a PR **ready for review** (never a draft) with `Closes #N`; start the [verify agent](#verify-agent), let it set the `flow/review` status and push CI fixes; push a fixer's fixes; mark a draft PR ready once the `verifying` exit passes.
 
 Ask first: merging (the "Merge PR #M" choice is that ask; automatic mode or pickup's [yes](#gates) skips it), pushing to the default branch, force-pushing, closing issues by hand, anything outside the issue's branch. A repo's `CLAUDE.md` that says otherwise wins.
 
