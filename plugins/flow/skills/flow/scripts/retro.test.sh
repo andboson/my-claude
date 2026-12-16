@@ -37,6 +37,7 @@ jq -n '[
   {number: 13, url: "u/pull/13", title: "feat: g", body: "## Review findings\n* important · star bullet · fixed\n  * minor · nested star · fixed\n\n## Merge Danger\nlow"},
   {number: 14, url: "u/pull/14", title: "feat: h", body: "## Review findings\n+ low · plus bullet · fixed\n"},
   {number: 15, url: "u/pull/15", title: "feat: i", body: "## Review findings\nIndependent review: None.\n\n🤖 Generated with Claude Code"},
+  {number: 28, url: "u/pull/28", title: "feat: v", body: "## Review findings\nIndependent review: None.\n🤖 Generated with Claude Code"},
   {number: 16, url: "u/pull/16", title: "feat: j", body: "## Review findings\n1. high · numbered finding · fixed\n"},
   {number: 17, url: "u/pull/17", title: "feat: k", body: "## Review findings\n2) high · numbered beside a clean review · fixed\nIndependent review: None.\n"},
   {number: 18, url: "u/pull/18", title: "feat: l", body: "## Review findings\n-\tlow · tab bullet · fixed\n"},
@@ -99,6 +100,7 @@ has "  * minor · nested star · fixed"
 has "finding · PR #14 · u/pull/14"
 has "+ low · plus bullet · fixed"
 lacks "PR #15"
+has "unparsed: PR #28 u/pull/28"   # glued to the footer: why verify-brief.md asks for a blank line (#46)
 has "unparsed: PR #16 u/pull/16"
 lacks "numbered finding"
 lacks "unparsed: PR #8"
