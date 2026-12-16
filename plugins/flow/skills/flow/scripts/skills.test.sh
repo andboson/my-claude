@@ -261,7 +261,7 @@ for f in flow/references/build.md implement/SKILL.md; do
   ! grep -qF 'verify-agent.md' "$skills/$f" || { echo "FAIL: $f links verify-agent.md to start the verify agent"; fail=1; }
 done
 # #46: a build may drop the empty heading, so the verify agent creates the section it records in
-ref verify-brief.md 'A PR body with no `## Review findings` section: add that heading at the end of the body before you first write to the section'
+ref verify-brief.md 'A PR body with no `## Review findings` section: add that heading at the end of the body, above its attribution line if it has one, before you first write to the section'
 ref verify-brief.md 'never add a second one'
 bcap=12000 bsize=$(wc -c <"$skills/flow/references/verify-brief.md")
 ((bsize <= bcap)) || { echo "FAIL: verify-brief.md is $bsize bytes, over the cap of $bcap"; fail=1; }
