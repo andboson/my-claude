@@ -8,4 +8,4 @@ Flow names skills `plugin:skill`, as Claude Code does: load them by that name. T
 
 An unavailable skill counts as refused: take the fallback the caller names (plain `git` and `gh` for `andboson:pr`), or else do the step yourself. Say so.
 
-A skill with `disable-model-invocation: true` in its frontmatter stays user-invoked. Where the harness enforces that, don't read it by path to get around it: give the human the line to type. `/flow init` and `/flow pickup` are already typed by the human, so the router still reads those two by path.
+A skill with `disable-model-invocation: true` in its frontmatter stays user-invoked. Where the harness enforces that, don't read it by path to get around it: offer the line to type as a choice in the question. `/flow init` and `/flow pickup` are already typed by the human, so the router still reads those two by path.

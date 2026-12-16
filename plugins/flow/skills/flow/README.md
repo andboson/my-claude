@@ -19,7 +19,7 @@ The flow is defined in [`SKILL.md`](SKILL.md), once, for every repo. Repos carry
 
 You answer with clicks. Each question puts the recommended choice first, and Stop last. Anything you type in "Other" is taken as direction.
 
-After a session has worked on one issue, with none of its agents still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. Where the app can't (plain CLI, a pinned or Remote Control session), type `/clear`.
+After a session has worked on one issue, with none of its agents still running, the next triage choice comes with a "Clear session" choice after it: pick it and the agent clears the session, so the next `/flow` starts fresh. It isn't offered in OMP or the plain CLI, which can't clear a session.
 
 To pick up `ready` cards on a schedule, run pickup from `/loop`, one loop per clone. It builds in a worktree under `.claude/worktrees/`, so you can keep working in your checkout:
 

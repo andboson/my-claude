@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Flow
 
-You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop or only they can start the next step.
+You are a **router**: read state, keep the board honest, offer the human the open transitions and run their pick. Route again until they stop.
 
 This file and its `references/` are the flow's single source of truth.
 
@@ -24,7 +24,7 @@ This file and its `references/` are the flow's single source of truth.
    - other states: the "Leaves via" cell.
 5. **Silent decisions.** In `shaping` or `ready`, list the brief's claims that are absent from the issue body and comments, change what a user or client sees, and that a maintainer could decide the other way: claim and alternative, max four. In `shaping`, a draft brief's **Open questions** are among them. None → say "none"; no brief yet → say "no brief".
 6. **Next.** Pick the recommended transition from this state's [choices](#choices). A [WIP limit](#wip-limits) over cap wins: drain that state first.
-7. **Ask.** Print the [summary](#output), then call the question tool (`AskUserQuestion` in Claude Code, `ask` in OMP) with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call: "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Never end on a line for the human to type if a choice could do it; typed lines are only refused skills and [clear session](#clear-session)'s `/clear`.
+7. **Ask.** Print the [summary](#output), then call the question tool (`AskUserQuestion` in Claude Code, `ask` in OMP) with the state's choices, recommended first and marked "(Recommended)", "Stop" last. When step 5 found silent decisions, add each as its own single-select question in the same call: "<suggested answer> (Recommended)" first, the alternative second; four per call, rest in a follow-up. Run their pick ([running a step](#running-a-step)), report what changed, restart at step 1. An "Other" answer is direction: follow it, then route again. Unless waiting on an agent you started, every turn ends on this question, never on a line to type: a typed step is a choice naming the line.
 
 Done when the card matches the evidence and the human acted or stopped.
 
@@ -68,11 +68,11 @@ At most four per question, including "Stop" (the tool adds "Other"). Recommended
 | `done` | Next issue · Reopen → `new` · Stop |
 | `rejected` | Reopen → `new` · Stop |
 
-A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. A spec-lane issue swaps Implement for `/to-spec` or `/implement-spec` (typed). A step 3 conflict: one choice besides "Stop", your proposed fix.
+A shape choice says how: "no grilling: N decisions, each with a default", or grilling and its fork. [Spec lane](references/spec-lane.md): in place of Implement, two choices, "Split here" then "I'll type `/to-spec #N`". A step 3 conflict: one choice besides "Stop", your proposed fix.
 
 ## Clear session
 
-Where a choice triages #K, add "Clear session" right after it when both hold: this session already routed, triaged or built an issue other than #K, and nothing it started is still running. Picked → read `references/clear-session.md`.
+Where a choice triages #K, add "Clear session" as its own choice right after it when all hold: a `clear_session` tool exists, this session already routed, triaged or built another issue, and nothing it started still runs. Picked → read `references/clear-session.md`.
 
 ## Quick merge
 
@@ -88,11 +88,11 @@ Before starting a fixer and when it reports, read `references/verify-agent.md` (
 
 ## Running a step
 
-- **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. When a skill is refused as user-invoked, give the human the line to type (`/to-spec #33`) and stop until their next `/flow`.
+- **Skill**: invoke it with the Skill tool and the issue. No Skill tool (OMP) or name not found: [skill names](references/skill-names.md). When it finishes, don't end the turn: go back to step 1 and ask. A skill refused as user-invoked: ask again, with "I'll type `/to-spec #33`" as a choice.
 - **Build**: runs in a fresh agent, clear of triage and shaping chat. Read `references/build.md` and start the agent as it says.
 - **Routine command** (see [authorization](#authorization)): run it.
 - **Gate**: the human's act. Before asking, show what to check: the brief, its [change list](references/brief-changes.md) and AC; the PR, CI and review. Picking "Approve brief", or "approved" in their words, passes the brief gate: drop a draft brief's draft line and **Open questions** from its comment, move the card to `ready` and remove whichever of `needs-design` and `needs-info` it carries. Flipped silent decisions are rewritten into the brief; the issue stays in `shaping`.
-- **Blocked**: show the question for the person it waits on, and stop.
+- **Blocked**: show the question for the person it waits on, then route again.
 
 One transition per answer; report what changed (card, PR, commit).
 
