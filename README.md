@@ -19,6 +19,7 @@ My Claude Code mods and skills.
 | [`/flow:flow`](plugins/flow/skills/flow/README.md) | Runs the issue-to-merge flow on GitHub: reads an issue's real state, fixes its board card, offers the next steps as choices and runs the one you pick. No argument: what waits on you |
 | `/flow:init` | Sets a repo up for the flow: audits steering files, architecture doc, glossary and the board, then offers to fix each gap |
 | `/flow:implement` | Builds a ready issue test-first from its agent brief and hands it over as a PR ready for review, keeping the board in step |
+| `/flow:pickup` | Runs the flow unattended: builds the top `ready` card in its own git worktree and starts the verify agent on its PR. Run it from `/loop` |
 | `/flow:retro` | Turns review findings and blockers that recurred in the last week into proposed fixes; each one you accept becomes an issue. Takes a number of days |
 | `/flow:triage` | Triages an issue for the flow: verifies it, lists the decisions it would make for you, writes the agent brief |
 
